@@ -1,0 +1,1271 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SkyGlass 实时天景工作区预览</title>
+  <link rel="stylesheet" href="/glass.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    .stage {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+    }
+    #sky-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .shell {
+      position: relative;
+      z-index: 10;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      padding: 16px;
+      gap: 12px;
+    }
+    .control-bar {
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12px;
+    }
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .seg {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+    button.btn {
+      border: 0;
+      background: transparent;
+      color: var(--sg-muted);
+      font-size: 12px;
+      padding: 4px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+    button.btn:hover {
+      color: #fff;
+    }
+    button.btn.active {
+      background: rgba(56, 189, 248, 0.9);
+      color: #091322;
+      font-weight: 600;
+    }
+    .city-input {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      color: #fff;
+      font-size: 12px;
+      padding: 4px 8px;
+      width: 118px;
+      outline: none;
+    }
+    .city-input::placeholder { color: rgba(255, 255, 255, 0.5); }
+    input[type="range"] {
+      accent-color: #38bdf8;
+      cursor: pointer;
+      height: 4px;
+    }
+    .mono {
+      font-variant-numeric: tabular-nums;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 14px;
+    }
+    .sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .thread-btn {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: var(--sg-muted);
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .thread-btn.active {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-weight: 500;
+    }
+    .main-pane {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pill {
+      padding: 6px 14px;
+      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+    }
+    .chat-area {
+      margin: auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 12px 4px;
+      max-width: 860px;
+    }
+    .bubble {
+      border-radius: 18px;
+      padding: 12px 16px;
+      font-size: 14px;
+      line-height: 1.65;
+    }
+    .input-bar {
+      border-radius: 16px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+    }
+    .quota-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.25);
+      overflow: hidden;
+      margin-top: 6px;
+    }
+    .quota-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 400ms ease, background-color 400ms ease;
+    }
+    .search-results {
+      position: absolute;
+      top: 46px;
+      left: 88px;
+      z-index: 40;
+      border-radius: 12px;
+      padding: 4px;
+      min-width: 210px;
+      display: none;
+    }
+    .search-item {
+      display: block;
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: #fff;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .search-item:hover {
+      background: rgba(255, 255, 255, 0.16);
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="skyglass-theme-dark">
+  <div class="stage">
+    <canvas id="sky-canvas"></canvas>
+
+    <div class="shell">
+      <!-- Floating Top Control Bar -->
+      <div id="control-bar" class="control-bar sg-glass-strong">
+        <div class="control-row">
+          <div class="group" style="position: relative;">
+            <div id="mode-seg" class="seg"></div>
+            <input id="city-input" class="city-input" type="text" placeholder="搜索城市..." />
+            <button id="city-search-btn" class="btn active" type="button" data-i18n="citySwitchBtn">切换</button>
+            <button id="geo-btn" class="btn" type="button" style="border: 1px solid rgba(56,189,248,0.45); color: #bae6fd;" data-i18n="geoBtn">自动定位</button>
+            <div id="city-presets" class="seg"></div>
+            <div id="search-results" class="search-results sg-glass-strong"></div>
+          </div>
+
+          <div class="group">
+            <span id="weather-group-label" data-i18n="weatherLabel">天气</span>
+            <div id="weather-seg" class="seg"></div>
+            <span id="lang-group-label" data-i18n="langLabel">语言</span>
+            <div id="lang-seg" class="seg" aria-label="Language"></div>
+            <button id="copy-cherry-btn" class="btn" type="button" style="border: 1px solid rgba(56,189,248,0.45); color: #bae6fd;" data-i18n="copyCherryBtn">复制 Cherry Studio 样式</button>
+            <button id="collapse-btn" class="btn" type="button" style="border: 1px solid rgba(255,255,255,0.18);" data-i18n="collapseBtn">收起</button>
+          </div>
+        </div>
+
+        <div id="ag-controls" class="control-row">
+          <div class="group">
+            <label for="ag-palette" data-i18n="agPaletteLabel">Antigravity 外观</label>
+            <select id="ag-palette" class="city-input" style="width:auto;color-scheme:dark">
+              <option value="auto" data-i18n="agOptAuto">跟随天景</option><option value="light" data-i18n="agOptLight">浅色玻璃</option>
+              <option value="dark" data-i18n="agOptDark">深色玻璃</option><option value="off" data-i18n="agOptOff">原版界面</option>
+            </select>
+            <button class="btn active" type="button" disabled>应用到 Antigravity</button>
+            <output aria-live="polite"></output>
+          </div>
+        </div>
+        <div id="sim-row" class="control-row">
+          <div class="group">
+            <span data-i18n="monthLabel">月份</span>
+            <input id="month-slider" type="range" min="1" max="12" step="1" style="width: 96px;" />
+            <span id="month-readout" class="mono" style="width: 34px;">12月</span>
+
+            <span data-i18n="timeLabel">时间</span>
+            <input id="time-slider" type="range" min="0" max="24" step="0.25" style="width: 118px;" />
+            <span id="time-readout" class="mono" style="width: 42px;">18:15</span>
+          </div>
+
+          <div class="group">
+            <span data-i18n="lunarAgeLabel">连续月龄</span>
+            <input id="lunar-slider" type="range" min="0" max="29.53" step="0.2" style="width: 130px;" />
+            <span id="lunar-readout" class="mono" style="min-width: 128px;">0.0天 · 0% · 新月</span>
+          </div>
+        </div>
+
+        <div id="atm-row" class="control-row">
+          <div class="group">
+            <span data-i18n="cloudLabel">云量</span>
+            <input id="cloud-slider" type="range" min="0" max="100" step="5" style="width: 96px;" />
+            <span id="cloud-readout" class="mono" style="width: 38px;">15%</span>
+
+            <span id="precip-label">降水</span>
+            <input id="precip-slider" type="range" min="0" max="20" step="0.5" style="width: 96px;" />
+            <span id="precip-readout" class="mono" style="width: 72px;">0.0 mm/h</span>
+          </div>
+
+          <div class="group">
+            <span data-i18n="windLabel">风速</span>
+            <input id="wind-slider" type="range" min="0" max="60" step="2" style="width: 108px;" />
+            <span id="wind-readout" class="mono" style="width: 66px;">10 km/h</span>
+            <span data-i18n="effectLabel">现象</span>
+            <div id="effect-seg" class="seg"></div>
+          </div>
+        </div>
+
+        <div id="sky-row" class="control-row">
+          <div class="group">
+            <span data-i18n="headingLabel">窗外朝向</span>
+            <div id="heading-seg" class="seg"></div>
+            <input id="heading-slider" type="range" min="0" max="359" step="1" style="width: 108px;" />
+            <span id="heading-readout" class="mono" style="width: 74px;">正南 180°</span>
+          </div>
+
+          <div class="group">
+            <span data-i18n="kpLabel">地磁 Kp</span>
+            <input id="kp-slider" type="range" min="0" max="9" step="0.5" style="width: 78px;" />
+            <span id="kp-readout" class="mono" style="width: 34px;">2.0</span>
+            <button id="constellation-btn" class="btn" type="button" style="border: 1px solid rgba(255,255,255,0.2);" data-i18n="constellationBtn">星座连线</button>
+            <button id="compass-btn" class="btn" type="button" style="border: 1px solid rgba(56,189,248,0.45); color: #bae6fd;" data-i18n="compassBtn">读取罗盘</button>
+            <span id="compass-status" style="color: var(--sg-muted);"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Workspace Mockup -->
+      <div class="workspace">
+        <aside class="sidebar sg-glass">
+          <div>
+            <div style="font-size: 12px; color: var(--sg-muted); padding: 0 8px 8px;" data-i18n="recentThreads">最近对话</div>
+            <div id="thread-list"></div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <!-- Live Weather & Astronomy Card -->
+            <div class="sg-card" style="padding: 10px 12px; font-size: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                <span id="card-city" style="font-weight: 600; font-size: 13px;">北京</span>
+                <span id="card-temp" class="mono" style="font-size: 20px; font-weight: 600;">14°</span>
+              </div>
+              <div id="card-weather-desc" style="color: var(--sg-muted); margin-top: 2px;">晴朗 · 湿度 42% · 风速 10 km/h</div>
+              <div id="card-sun-times" class="mono" style="color: var(--sg-muted); margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--sg-border-subtle);">
+                日出 07:18 · 日落 16:50
+              </div>
+              <div id="card-moon-info" class="mono" style="color: var(--sg-muted); margin-top: 3px;">
+                月龄 23.4天 · 亏凸月
+              </div>
+              <div id="card-eclipse-info" class="mono" style="color: var(--sg-muted); margin-top: 3px; font-size: 11px;">
+                地磁 Kp 2.0 · 正在推算本地食象
+              </div>
+              <div id="card-meteor-info" class="mono" style="color: var(--sg-muted); margin-top: 3px; font-size: 11px;">
+                正在同步 GMN 流星流量与 NASA 火流星
+              </div>
+            </div>
+
+            <!-- Real Air Quality & Space Weather Card -->
+            <div class="sg-card" style="padding: 10px 12px; font-size: 12px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="color: var(--sg-muted);" data-i18n="airSpaceTitle">空气与空间天气</span>
+                <span id="aqi-badge" class="mono" style="font-weight: 600;">AQI 30 · 优</span>
+              </div>
+              <div id="card-air-info" class="mono" style="color: var(--sg-muted); margin-top: 4px; font-size: 11px;">
+                PM2.5 25 · 能见度 15.0 km
+              </div>
+              <div id="card-space-info" class="mono" style="color: var(--sg-muted); margin-top: 2px; font-size: 11px;">
+                地磁 Kp 2.0 · 平静 · 极光 0%
+              </div>
+              <div class="quota-track">
+                <div id="kp-fill" class="quota-fill" style="width: 22%; background: #38bdf8;"></div>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <main class="main-pane">
+          <div class="top-bar">
+            <div class="pill sg-pill">
+              <span class="dot" style="background: #38bdf8;"></span>
+              <span data-i18n="engineTitle">SkyGlass 本地引擎</span>
+              <span id="data-source-tag" style="color: var(--sg-muted);">实时同步</span>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div class="pill sg-pill">
+                <span id="sky-dot" class="dot" style="background: #38bdf8;"></span>
+                <span id="env-pill" class="mono">北京 · 晴朗</span>
+              </div>
+              <button id="expand-btn" class="pill sg-pill hidden" type="button" style="cursor: pointer; font-size: 12px;" data-i18n="expandBtn">
+                展开控制台
+              </button>
+            </div>
+          </div>
+
+          <div class="chat-area">
+            <div style="display: flex; justify-content: flex-end;">
+              <div id="user-msg-body" class="bubble sg-bubble-user" style="max-width: 72%; border-top-right-radius: 6px;">
+                试着切换不同城市和月份，看看冬天和夏天的日出日落高度，还有连续月龄的月相过渡。
+              </div>
+            </div>
+
+            <div style="display: flex; justify-content: flex-start;">
+              <div class="bubble sg-bubble-ai" style="max-width: 80%; border-top-left-radius: 6px;">
+                <div style="font-size: 12px; color: var(--sg-muted); margin-bottom: 4px;">
+                  <span data-i18n="aiCoreTitle">SkyGlass 天文与气象核心 · </span><span id="ai-state-text">实时运行中</span>
+                </div>
+                <div id="ai-msg-body" data-i18n="aiBodyDemo">
+                  当前已连接本地天气与天文服务。系统按城市经纬度实时计算太阳仰角与昼夜长度，并按 29.53 天朔望月连续绘制月相。
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="input-bar sg-glass">
+            <span style="color: var(--sg-muted);" data-i18n="inputPlaceholderDemo">输入消息，窗口玻璃会自动随天空明暗调整透明度...</span>
+            <span style="background: #38bdf8; color: #091322; font-weight: 600; padding: 5px 14px; border-radius: 10px; font-size: 12px;" data-i18n="sendBtnDemo">发送</span>
+          </div>
+        </main>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { computeAstronomy, formatHour, getHeadingLabel } from '/core/astronomy.js';
+    import { SkyEngine } from '/sky-engine.js';
+    import {
+      LANG_OPTIONS,
+      normalizeLang,
+      getLang,
+      setLang,
+      t,
+      getPresetCities,
+      getWeatherOptions,
+      getEffectOptions,
+      getHeadingOptions,
+      getThreads,
+      getThreadDemo,
+      getStormText,
+      getAqiBadge,
+      getCloudLabel,
+      formatMonth
+    } from '/i18n.js';
+
+    function isCoordLabel(text) {
+      return /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(String(text || ''));
+    }
+
+    function haversineDistKm(lat1, lon1, lat2, lon2) {
+      const r = Math.PI / 180;
+      const dLat = (lat2 - lat1) * r;
+      const dLon = (lon2 - lon1) * r;
+      const s =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dLon / 2) ** 2;
+      return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(s)));
+    }
+
+    const now = new Date();
+    const state = {
+      lang: getLang(),
+      mode: 'live', // 'live' | 'sim'
+      city: '北京',
+      lat: 39.9042,
+      lon: 116.4074,
+      tzOffsetMinutes: 480,
+      headingDeg: 180,
+      showConstellations: false,
+      simMonth: now.getMonth() + 1,
+      simHour: now.getHours() + now.getMinutes() / 60,
+      simLunarAge: 14.5,
+      simCloud: 15,
+      simPrecip: 0,
+      simWind: 10,
+      simWindDir: 270,
+      simKp: 2.0,
+      weatherOverride: 'live',
+      effectOverride: '',
+      showQuota: false,
+      threadIdx: 0,
+      liveAurora: { kp: 2.0, probability: 0, stormLabel: '平静', source: 'loading' },
+      liveMeteors: null,
+      liveWeather: {
+        category: 'clear',
+        label: '晴朗',
+        temperature: 14,
+        humidity: 42,
+        windSpeed: 10,
+        windDirection: 270,
+        visibility: 15000,
+        pm25: 25,
+        dust: 0,
+        aqi: 30,
+        cloudCover: 15,
+        cloudCoverLow: 5,
+        cloudCoverMid: 8,
+        cloudCoverHigh: 12,
+        precipitation: 0,
+        rain: 0,
+        snowfall: 0,
+        source: 'loading'
+      }
+    };
+
+    function applyStaticI18n() {
+      const lang = state.lang;
+      document.title = t('pageTitle', null, lang);
+      document.documentElement.lang = lang === 'en' ? 'en' : lang === 'ja' ? 'ja' : 'zh-CN';
+      const cityInput = document.getElementById('city-input');
+      if (cityInput) cityInput.placeholder = t('cityPlaceholder', null, lang);
+      for (const el of document.querySelectorAll('[data-i18n]')) {
+        el.textContent = t(el.dataset.i18n, null, lang);
+      }
+    }
+
+    const canvas = document.getElementById('sky-canvas');
+    const engine = new SkyEngine(canvas);
+
+    function getActiveDate() {
+      if (state.mode === 'live') {
+        return new Date();
+      }
+      const year = new Date().getFullYear();
+      const day = state.effectOverride === 'meteor_shower' ? 14 : 21;
+      const hh = Math.floor(state.simHour);
+      const mm = Math.round((state.simHour - hh) * 60);
+      const utcMs = Date.UTC(year, state.simMonth - 1, day, hh, mm, 0) - state.tzOffsetMinutes * 60000;
+      return new Date(utcMs);
+    }
+
+    function updateScene() {
+      const lang = state.lang;
+      const date = getActiveDate();
+      const astro = computeAstronomy({
+        date,
+        lat: state.lat,
+        lon: state.lon,
+        tzOffsetMinutes: state.tzOffsetMinutes,
+        overrideLunarAge: state.mode === 'sim' ? state.simLunarAge : null,
+        headingDeg: state.headingDeg,
+        showConstellations: state.showConstellations,
+        lang
+      });
+
+      if (state.mode === 'live') {
+        state.simLunarAge = Number(astro.lunarAge.toFixed(1));
+        state.simHour = Number(astro.localHour.toFixed(2));
+        state.simMonth = new Date(date.getTime() + state.tzOffsetMinutes * 60000).getUTCMonth() + 1;
+        if (state.weatherOverride === 'live') {
+          state.simCloud = Number(state.liveWeather.cloudCover ?? 15);
+          state.simPrecip =
+            state.liveWeather.category === 'snow'
+              ? Number(state.liveWeather.snowfall ?? 0)
+              : Number(state.liveWeather.rain ?? state.liveWeather.precipitation ?? 0);
+        }
+        state.simWind = Number(state.liveWeather.windSpeed ?? 10);
+        state.simWindDir = Number(state.liveWeather.windDirection ?? 270);
+        state.simKp = Number(state.liveAurora?.kp ?? 2.0);
+      }
+
+      const weatherOpts = getWeatherOptions(lang);
+      let weatherCategory =
+        state.weatherOverride === 'live' ? state.liveWeather.category : state.weatherOverride;
+      if (state.mode === 'sim' && state.simPrecip > 0 && (weatherCategory === 'clear' || weatherCategory === 'cloudy')) {
+        weatherCategory = 'rain';
+      }
+      const weatherLabel =
+        state.weatherOverride === 'live'
+          ? (state.mode === 'sim' && state.simPrecip > 0 && (state.liveWeather.category === 'clear' || state.liveWeather.category === 'cloudy')
+              ? t(state.simPrecip >= 4 ? 'wxHeavyRain' : 'wxRain', null, lang)
+              : state.liveWeather.label)
+          : weatherOpts.find((w) => w.id === state.weatherOverride)?.label || t('wxClear', null, lang);
+
+      const isSnowMode = weatherCategory === 'snow';
+      const activeWeather =
+        state.mode === 'live' && state.weatherOverride === 'live'
+          ? state.liveWeather
+          : {
+              ...state.liveWeather,
+              cloudCover: state.simCloud,
+              cloudCoverHigh: Math.round(state.simCloud * 0.65),
+              cloudCoverMid: Math.round(state.simCloud * 0.85),
+              cloudCoverLow: Math.round(state.simCloud * 0.55),
+              rain: isSnowMode ? 0 : state.simPrecip,
+              precipitation: state.simPrecip,
+              snowfall:
+                isSnowMode
+                  ? Number(state.simPrecip.toFixed(1))
+                  : weatherCategory === 'sleet'
+                    ? Number((Math.max(0.5, state.simPrecip) * 0.45).toFixed(1))
+                    : 0,
+              windSpeed: state.simWind,
+              windDirection: state.simWindDir,
+              simKp: state.simKp,
+              temperature: state.effectOverride === 'frost' ? -4 : state.liveWeather.temperature,
+              humidity: state.effectOverride === 'frost' ? 85 : state.liveWeather.humidity,
+              effectOverride: state.effectOverride
+            };
+
+      engine.setState({ astronomy: astro, weatherCategory, weather: activeWeather, aurora: state.liveAurora });
+
+      // Adaptive glass luminance + sub-zero frost rim
+      const bright = engine.getLuminance() > 0.52;
+      document.body.classList.toggle('skyglass-theme-bright', bright);
+      document.body.classList.toggle('skyglass-theme-dark', !bright);
+      document.body.classList.toggle('skyglass-frost', engine.getAtmosphere().frostIntensity > 0.1);
+
+      // Update UI readouts
+      document.getElementById('month-slider').value = state.simMonth;
+      document.getElementById('month-readout').textContent = formatMonth(state.simMonth, lang);
+      document.getElementById('time-slider').value = state.simHour;
+      document.getElementById('time-readout').textContent = formatHour(astro.localHour);
+      document.getElementById('lunar-slider').value = astro.lunarAge.toFixed(1);
+      const illumPct = Math.round(astro.illumination * 100);
+      document.getElementById('lunar-readout').textContent =
+        `${astro.lunarAge.toFixed(1)}${t('dayUnit', null, lang)} · ${illumPct}% · ${astro.moonPhaseLabel}`;
+      document.getElementById('cloud-slider').value = activeWeather.cloudCover ?? 15;
+      document.getElementById('cloud-readout').textContent = `${Math.round(activeWeather.cloudCover ?? 15)}%`;
+      const precipSlider = document.getElementById('precip-slider');
+      document.getElementById('precip-label').textContent = t(isSnowMode ? 'precipSnowLabel' : 'precipRainLabel', null, lang);
+      precipSlider.max = isSnowMode ? '10' : '20';
+      const activePrecip = isSnowMode
+        ? Number(activeWeather.snowfall ?? 0)
+        : Number(activeWeather.rain ?? activeWeather.precipitation ?? 0);
+      precipSlider.value = Math.min(Number(precipSlider.max), activePrecip);
+      document.getElementById('precip-readout').textContent =
+        `${activePrecip.toFixed(1)} ${isSnowMode ? 'cm/h' : 'mm/h'}`;
+      document.getElementById('wind-slider').value = activeWeather.windSpeed ?? 10;
+      document.getElementById('wind-readout').textContent = `${Math.round(activeWeather.windSpeed ?? 10)} km/h`;
+      const shownKp = state.mode === 'sim' ? state.simKp : Number(state.liveAurora?.kp ?? 2.0);
+      document.getElementById('kp-slider').value = shownKp;
+      document.getElementById('kp-readout').textContent = shownKp.toFixed(1);
+      document.getElementById('heading-slider').value = Math.round(astro.headingDeg);
+      document.getElementById('heading-readout').textContent = `${astro.headingLabel} ${Math.round(astro.headingDeg)}°`;
+
+      document.getElementById('card-city').textContent = `${state.city} (${state.lat.toFixed(1)}° · ${astro.headingLabel})`;
+      document.getElementById('card-temp').textContent = `${state.liveWeather.temperature}°`;
+      const highLow =
+        typeof state.liveWeather.tempMax === 'number' && typeof state.liveWeather.tempMin === 'number'
+          ? t('highLowTag', { max: state.liveWeather.tempMax, min: state.liveWeather.tempMin }, lang)
+          : '';
+      const cCover = Math.round(activeWeather.cloudCover ?? 15);
+      const cType =
+        state.mode === 'live' && state.weatherOverride === 'live' && activeWeather.cloudTypeLabel
+          ? activeWeather.cloudTypeLabel
+          : getCloudLabel(
+              weatherCategory,
+              cCover,
+              activeWeather.cloudCoverLow ?? 0,
+              activeWeather.cloudCoverMid ?? 0,
+              activeWeather.cloudCoverHigh ?? 0,
+              lang
+            );
+      const cloudNote = cCover >= 10 ? `${cType} ${cCover}%` : t('cloudTag', { pct: cCover }, lang);
+      const precipTag =
+        Number(activeWeather.snowfall ?? 0) > 0 && weatherCategory !== 'sleet'
+          ? t('snowTag', { val: activeWeather.snowfall }, lang)
+          : Number(activeWeather.rain ?? activeWeather.precipitation ?? 0) > 0
+            ? t('rainTag', { val: Number(activeWeather.rain ?? activeWeather.precipitation ?? 0).toFixed(1) }, lang)
+            : '';
+      document.getElementById('card-weather-desc').textContent =
+        `${weatherLabel} · ${cloudNote} · ${t('humidityTag', { pct: state.liveWeather.humidity }, lang)} · ${t('windTag', { speed: Math.round(activeWeather.windSpeed ?? 10) }, lang)}${precipTag}${highLow}`;
+      document.getElementById('card-sun-times').textContent =
+        t('sunTimes', { rise: astro.sunriseText, set: astro.sunsetText }, lang);
+      const showerNote = astro.meteorShower?.active ? ` · ${astro.meteorShower.name}` : '';
+      const aqiNote =
+        Number(activeWeather.pm25 ?? 0) >= 75 || state.effectOverride === 'dust'
+          ? ` · PM2.5 ${state.effectOverride === 'dust' ? 180 : activeWeather.pm25}`
+          : '';
+      document.getElementById('card-moon-info').textContent =
+        `${t('moonLine', { age: astro.lunarAge.toFixed(1), phase: astro.moonPhaseLabel, illum: illumPct }, lang)}${showerNote}${aqiNote}`;
+
+      const atmNow = engine.getAtmosphere();
+      const eclEl = document.getElementById('card-eclipse-info');
+      if (state.effectOverride === 'solar_eclipse') {
+        eclEl.textContent = t('simSolarEclipse', { kp: shownKp.toFixed(1) }, lang);
+      } else if (state.effectOverride === 'lunar_eclipse') {
+        eclEl.textContent = t('simLunarEclipse', { kp: shownKp.toFixed(1) }, lang);
+      } else if (astro.eclipse?.active) {
+        eclEl.textContent = t('eclipseActiveLine', {
+          label: astro.eclipse.label || astro.eclipse.labelZh,
+          cov: Math.round(astro.eclipse.coverage * 100)
+        }, lang);
+      } else if (atmNow.auroraProb >= 15 || state.effectOverride === 'aurora') {
+        const showProb = state.effectOverride === 'aurora' ? Math.max(82, Math.round(atmNow.auroraProb)) : Math.round(atmNow.auroraProb);
+        eclEl.textContent = t('auroraActiveLine', { kp: shownKp.toFixed(1), prob: showProb }, lang);
+      } else if (astro.eclipse?.nextVisible) {
+        const nv = astro.eclipse.nextVisible;
+        const nvLabel = nv.label || nv.labelZh;
+        const maj = astro.eclipse.nextMajor && astro.eclipse.nextMajor.dateText !== nv.dateText
+          ? ` · ${astro.eclipse.nextMajor.label || astro.eclipse.nextMajor.labelZh} ${astro.eclipse.nextMajor.dateText}`
+          : '';
+        eclEl.textContent = t('eclipseNextLine', { date: nv.dateText, label: nvLabel, days: nv.daysAway, maj }, lang);
+      } else {
+        eclEl.textContent = t('eclipseNoneLine', { kp: shownKp.toFixed(1) }, lang);
+      }
+
+      const mEl = document.getElementById('card-meteor-info');
+      const gmnShowers = state.liveMeteors?.gmn?.activeShowers || [];
+      const fb = state.liveMeteors?.latestFireball;
+      const fbNote = fb?.dateText ? t('fireballSuffix', { date: fb.dateText.slice(5) }, lang) : '';
+      const stripShowerWord = (s) => String(s || '').replace(/流星雨|流星群/, '').trim();
+      if (state.effectOverride === 'meteor_shower' || (astro.meteorShower?.active && astro.meteorShower.zhr >= 15)) {
+        const ms = astro.meteorShower;
+        mEl.textContent = t('meteorActiveLine', { name: ms.name, zhr: ms.zhr, alt: Math.round(ms.radiantAlt), fb: fbNote }, lang);
+      } else {
+        const liveTag = gmnShowers.length
+          ? t('meteorGmnPrefix', { list: gmnShowers.slice(0, 2).map((s) => stripShowerWord(s.name)).join('/') }, lang)
+          : (astro.meteorShower?.active
+              ? t('meteorCurPrefix', { name: stripShowerWord(astro.meteorShower.name) }, lang)
+              : t('meteorSporadic', null, lang));
+        const nextTag = astro.meteorShower?.nextMajor
+          ? t('meteorNextSuffix', {
+              name: stripShowerWord(astro.meteorShower.nextMajor.name),
+              days: astro.meteorShower.nextMajor.daysAway
+            }, lang)
+          : '';
+        mEl.textContent = `${liveTag}${nextTag}${fbNote}`;
+      }
+
+      const srcText =
+        state.mode === 'sim'
+          ? t('sourceSim', null, lang)
+          : state.liveWeather.source === 'open-meteo'
+            ? t('sourceLive', null, lang)
+            : t('sourceFallback', null, lang);
+      document.getElementById('data-source-tag').textContent = srcText;
+      document.getElementById('env-pill').textContent =
+        `${state.city} · ${astro.localTimeText} · ${weatherLabel}`;
+
+      const realPm = state.effectOverride === 'dust' ? 180 : Math.round(activeWeather.pm25 ?? 25);
+      const realAqi = state.effectOverride === 'dust' ? 145 : Math.round(activeWeather.aqi ?? 30);
+      const realVisKm = state.effectOverride === 'dust'
+        ? 2.5
+        : state.effectOverride === 'fog'
+          ? 0.8
+          : Number(((activeWeather.visibility ?? 15000) / 1000).toFixed(1));
+      const aqiMeta = getAqiBadge(realAqi, lang);
+      const aqiEl = document.getElementById('aqi-badge');
+      aqiEl.textContent = aqiMeta.label;
+      aqiEl.style.color = aqiMeta.color;
+      document.getElementById('card-air-info').textContent =
+        t('pmVisLine', { pm: realPm, vis: realVisKm.toFixed(1) }, lang);
+
+      const spaceProb = state.effectOverride === 'aurora'
+        ? Math.max(82, Math.round(atmNow.auroraProb))
+        : Math.round(atmNow.auroraProb ?? state.liveAurora?.probability ?? 0);
+      document.getElementById('card-space-info').textContent =
+        t('spaceLine', { kp: shownKp.toFixed(1), storm: getStormText(shownKp, lang), prob: spaceProb }, lang);
+      const kpFill = document.getElementById('kp-fill');
+      kpFill.style.width = `${Math.max(8, Math.min(100, (shownKp / 9) * 100))}%`;
+      kpFill.style.backgroundColor = shownKp >= 6.6 ? '#f59e0b' : shownKp >= 4.6 ? '#a78bfa' : shownKp >= 3.5 ? '#34d399' : '#38bdf8';
+
+      const skyDot = document.getElementById('sky-dot');
+      skyDot.classList.remove('sg-dot-pulse');
+      if (astro.sunElevDeg > 6) {
+        skyDot.style.backgroundColor = '#fbbf24';
+      } else if (astro.sunElevDeg >= -6) {
+        skyDot.style.backgroundColor = '#a78bfa';
+      } else {
+        skyDot.style.backgroundColor = '#38bdf8';
+      }
+
+      const demoThread = getThreadDemo(state.threadIdx, lang);
+      document.getElementById('user-msg-body').textContent = demoThread.user;
+      document.getElementById('ai-msg-body').textContent = demoThread.body;
+
+      document.getElementById('ai-state-text').textContent =
+        state.mode === 'sim'
+          ? t('aiStateSim', { month: formatMonth(state.simMonth, lang), time: astro.localTimeText, elev: astro.sunElevDeg.toFixed(1) }, lang)
+          : t('aiStateLive', { time: astro.localTimeText, elev: astro.sunElevDeg.toFixed(1) }, lang);
+    }
+
+    async function syncConfigToServer(locationSource = null) {
+      const payload = {
+        city: state.city,
+        lat: state.lat,
+        lon: state.lon,
+        headingDeg: Math.round(state.headingDeg),
+        showConstellations: Boolean(state.showConstellations),
+        showQuota: Boolean(state.showQuota),
+        lang: state.lang
+      };
+      if (locationSource) payload.locationSource = locationSource;
+      try {
+        await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      } catch {
+        // Ignore sync error
+      }
+    }
+
+    let headingSaveTimer = null;
+    function scheduleConfigSync() {
+      clearTimeout(headingSaveTimer);
+      headingSaveTimer = setTimeout(() => syncConfigToServer(), 250);
+    }
+
+    async function loadInitialConfig() {
+      try {
+        const res = await fetch('/api/config');
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.config) {
+          state.city = data.config.city || state.city;
+          state.lat = Number(data.config.lat ?? state.lat);
+          state.lon = Number(data.config.lon ?? state.lon);
+          if (Number.isFinite(Number(data.config.headingDeg))) {
+            state.headingDeg = Number(data.config.headingDeg);
+          }
+          if (typeof data.config.showConstellations === 'boolean') {
+            state.showConstellations = data.config.showConstellations;
+          }
+          if (typeof data.config.showQuota === 'boolean') {
+            state.showQuota = data.config.showQuota;
+          }
+          if (typeof data.config.lang === 'string') {
+            state.lang = setLang(data.config.lang);
+          }
+          applyStaticI18n();
+          renderControls();
+          updateScene();
+        }
+      } catch {
+        // Ignore initial config fetch error
+      }
+    }
+
+    async function refreshLiveState() {
+      try {
+        const res = await fetch(
+          `/api/state?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&city=${encodeURIComponent(state.city)}&lang=${encodeURIComponent(state.lang)}`
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.weather) {
+          state.liveWeather = data.weather;
+          if (typeof data.weather.tzOffsetMinutes === 'number') {
+            state.tzOffsetMinutes = data.weather.tzOffsetMinutes;
+          }
+        }
+        if (data.aurora) {
+          state.liveAurora = data.aurora;
+        }
+        if (data.meteors) {
+          state.liveMeteors = data.meteors;
+        }
+        updateScene();
+      } catch {
+        // Ignore transient errors
+      }
+    }
+
+    function renderButtons(containerId, items, activeFn, onClick) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = '';
+      for (const item of items) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = item.label || item.name;
+        b.className = activeFn(item) ? 'btn active' : 'btn';
+        b.addEventListener('click', () => onClick(item));
+        box.appendChild(b);
+      }
+    }
+
+    function renderControls() {
+      const lang = state.lang;
+      renderButtons(
+        'lang-seg',
+        LANG_OPTIONS,
+        (l) => l.id === state.lang,
+        async (l) => {
+          state.lang = setLang(l.id);
+          applyStaticI18n();
+          renderControls();
+          updateScene();
+          await syncConfigToServer();
+          await refreshLiveState();
+        }
+      );
+
+      renderButtons(
+        'mode-seg',
+        [
+          { id: 'live', label: t('modeLive', null, lang) },
+          { id: 'sim', label: t('modeSim', null, lang) }
+        ],
+        (i) => i.id === state.mode,
+        (i) => {
+          state.mode = i.id;
+          renderControls();
+          updateScene();
+        }
+      );
+
+      renderButtons(
+        'city-presets',
+        getPresetCities(lang),
+        (c) => Math.abs(c.lat - state.lat) < 0.08 && Math.abs(c.lon - state.lon) < 0.08,
+        (c) => {
+          state.city = c.name;
+          state.lat = c.lat;
+          state.lon = c.lon;
+          state.tzOffsetMinutes = c.tz;
+          renderControls();
+          syncConfigToServer();
+          refreshLiveState();
+          updateScene();
+        }
+      );
+
+      renderButtons(
+        'weather-seg',
+        getWeatherOptions(lang),
+        (w) => w.id === state.weatherOverride,
+        (w) => {
+          state.weatherOverride = w.id;
+          const presets = {
+            clear: { c: 12, p: 0 },
+            cloudy: { c: 65, p: 0 },
+            rain: { c: 85, p: 3.5 },
+            snow: { c: 80, p: 3.0 },
+            sleet: { c: 88, p: 3.0 },
+            thunder: { c: 95, p: 10.0 },
+            hail: { c: 96, p: 12.0 }
+          };
+          if (presets[w.id]) {
+            state.simCloud = presets[w.id].c;
+            state.simPrecip = presets[w.id].p;
+          }
+          renderControls();
+          updateScene();
+        }
+      );
+
+      renderButtons(
+        'effect-seg',
+        getEffectOptions(lang),
+        (e) => e.id === state.effectOverride,
+        (e) => {
+          state.effectOverride = e.id;
+          if (e.id === '') {
+            state.mode = 'live';
+            state.weatherOverride = 'live';
+          } else {
+            state.mode = 'sim';
+            if (e.id === 'rainbow') {
+              state.simMonth = 6; state.simHour = 17.5; state.weatherOverride = 'rain'; state.simCloud = 42; state.simPrecip = 2.0;
+            } else if (e.id === 'fog') {
+              state.simMonth = 11; state.simHour = 7.5; state.weatherOverride = 'cloudy'; state.simCloud = 50; state.simPrecip = 0;
+            } else if (e.id === 'dust') {
+              state.simMonth = 4; state.simHour = 15.0; state.weatherOverride = 'cloudy'; state.simCloud = 30; state.simPrecip = 0; state.simWind = 34;
+            } else if (e.id === 'sunbeams') {
+              state.simMonth = 6; state.simHour = 10.0; state.weatherOverride = 'cloudy'; state.simCloud = 38; state.simPrecip = 0;
+            } else if (e.id === 'frost') {
+              state.simMonth = 1; state.simHour = 21.0; state.weatherOverride = 'snow'; state.simCloud = 65; state.simPrecip = 2.0;
+            } else if (e.id === 'milkyway') {
+              state.simMonth = 8; state.simHour = 23.0; state.simLunarAge = 1.0; state.weatherOverride = 'clear'; state.simCloud = 8; state.simPrecip = 0; state.headingDeg = 180;
+            } else if (e.id === 'aurora') {
+              state.simMonth = 12; state.simHour = 23.0; state.simLunarAge = 2.0; state.weatherOverride = 'clear'; state.simCloud = 10; state.simPrecip = 0; state.simKp = 6.5; state.headingDeg = state.lat >= 0 ? 0 : 180;
+            } else if (e.id === 'solar_eclipse') {
+              state.simMonth = 10; state.simHour = 13.5; state.weatherOverride = 'clear'; state.simCloud = 12; state.simPrecip = 0; state.headingDeg = 195;
+            } else if (e.id === 'lunar_eclipse') {
+              state.simMonth = 12; state.simHour = 23.0; state.simLunarAge = 14.8; state.weatherOverride = 'clear'; state.simCloud = 10; state.simPrecip = 0; state.headingDeg = 180;
+            } else if (e.id === 'meteor_shower') {
+              state.simMonth = 12; state.simHour = 23.0; state.simLunarAge = 2.0; state.weatherOverride = 'clear'; state.simCloud = 8; state.simPrecip = 0; state.headingDeg = 120;
+            }
+          }
+          renderControls();
+          updateScene();
+        }
+      );
+
+      renderButtons(
+        'heading-seg',
+        getHeadingOptions(lang),
+        (h) => getHeadingLabel(state.headingDeg, lang) === getHeadingLabel(h.deg, lang) && Math.abs(((state.headingDeg - h.deg + 540) % 360) - 180) <= 12,
+        (h) => {
+          state.headingDeg = h.deg;
+          renderControls();
+          updateScene();
+          syncConfigToServer();
+        }
+      );
+
+      const constBtn = document.getElementById('constellation-btn');
+      constBtn.className = state.showConstellations ? 'btn active' : 'btn';
+
+      const tBox = document.getElementById('thread-list');
+      tBox.innerHTML = '';
+      getThreads(lang).forEach((tLabel, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = tLabel;
+        b.className = idx === state.threadIdx ? 'thread-btn active' : 'thread-btn';
+        b.addEventListener('click', () => {
+          state.threadIdx = idx;
+          renderControls();
+          updateScene();
+        });
+        tBox.appendChild(b);
+      });
+    }
+
+    async function doCitySearch() {
+      const q = document.getElementById('city-input').value.trim();
+      if (!q) return;
+      const box = document.getElementById('search-results');
+      try {
+        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(state.lang)}`);
+        const data = await res.json();
+        const list = data.results || [];
+        box.innerHTML = '';
+        if (!list.length) {
+          box.innerHTML = `<div style="padding:6px 10px; font-size:12px;">${t('searchNotFound', null, state.lang)}</div>`;
+          box.style.display = 'block';
+          return;
+        }
+        for (const item of list) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'search-item';
+          btn.textContent = `${item.name}${item.admin1 ? ' · ' + item.admin1 : ''}${item.country ? ' (' + item.country + ')' : ''}`;
+          btn.addEventListener('click', () => {
+            state.city = item.name;
+            state.lat = item.lat;
+            state.lon = item.lon;
+            box.style.display = 'none';
+            renderControls();
+            syncConfigToServer();
+            refreshLiveState();
+          });
+          box.appendChild(btn);
+        }
+        box.style.display = 'block';
+      } catch {
+        box.style.display = 'none';
+      }
+    }
+
+    document.getElementById('city-search-btn').addEventListener('click', doCitySearch);
+    document.getElementById('city-input').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') doCitySearch();
+    });
+    document.addEventListener('click', (e) => {
+      const box = document.getElementById('search-results');
+      if (!box.contains(e.target) && e.target.id !== 'city-input' && e.target.id !== 'city-search-btn') {
+        box.style.display = 'none';
+      }
+    });
+
+    function enterSim() {
+      if (state.mode !== 'sim') {
+        state.mode = 'sim';
+        renderControls();
+      }
+    }
+
+    document.getElementById('month-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simMonth = Number(e.target.value);
+      updateScene();
+    });
+    document.getElementById('time-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simHour = Number(e.target.value);
+      updateScene();
+    });
+    document.getElementById('lunar-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simLunarAge = Number(e.target.value);
+      updateScene();
+    });
+    document.getElementById('cloud-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simCloud = Number(e.target.value);
+      updateScene();
+    });
+    document.getElementById('precip-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simPrecip = Number(e.target.value);
+      updateScene();
+    });
+    document.getElementById('wind-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simWind = Number(e.target.value);
+      updateScene();
+    });
+
+    document.getElementById('kp-slider').addEventListener('input', (e) => {
+      enterSim();
+      state.simKp = Number(e.target.value);
+      updateScene();
+    });
+
+    document.getElementById('heading-slider').addEventListener('input', (e) => {
+      state.headingDeg = Number(e.target.value);
+      renderControls();
+      updateScene();
+      scheduleConfigSync();
+    });
+
+    document.getElementById('constellation-btn').addEventListener('click', () => {
+      state.showConstellations = !state.showConstellations;
+      renderControls();
+      updateScene();
+      syncConfigToServer();
+    });
+
+    document.getElementById('compass-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('compass-btn');
+      const statusEl = document.getElementById('compass-status');
+      const showStatus = (msg) => {
+        statusEl.textContent = msg;
+        setTimeout(() => {
+          if (statusEl.textContent === msg) statusEl.textContent = '';
+        }, 3000);
+      };
+
+      if (typeof window.DeviceOrientationEvent === 'undefined') {
+        showStatus(t('compassUnavailable', null, state.lang));
+        return;
+      }
+
+      btn.textContent = t('compassReading', null, state.lang);
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const perm = await DeviceOrientationEvent.requestPermission();
+          if (perm !== 'granted') {
+            btn.textContent = t('compassBtn', null, state.lang);
+            showStatus(t('compassDenied', null, state.lang));
+            return;
+          }
+        }
+      } catch {
+        btn.textContent = t('compassBtn', null, state.lang);
+        showStatus(t('compassError', null, state.lang));
+        return;
+      }
+
+      let settled = false;
+      const onOrient = (ev) => {
+        let deg = null;
+        if (typeof ev.webkitCompassHeading === 'number' && Number.isFinite(ev.webkitCompassHeading)) {
+          deg = ev.webkitCompassHeading;
+        } else if (ev.absolute && typeof ev.alpha === 'number' && Number.isFinite(ev.alpha)) {
+          deg = (360 - ev.alpha) % 360;
+        } else if (typeof ev.alpha === 'number' && Number.isFinite(ev.alpha) && ev.alpha !== 0) {
+          deg = (360 - ev.alpha) % 360;
+        }
+        if (deg === null) return;
+        settled = true;
+        cleanup();
+        state.headingDeg = Math.round(((deg % 360) + 360) % 360);
+        btn.textContent = t('compassBtn', null, state.lang);
+        showStatus(t('compassSynced', { deg: state.headingDeg }, state.lang));
+        renderControls();
+        updateScene();
+        syncConfigToServer();
+      };
+
+      const cleanup = () => {
+        window.removeEventListener('deviceorientationabsolute', onOrient);
+        window.removeEventListener('deviceorientation', onOrient);
+      };
+
+      window.addEventListener('deviceorientationabsolute', onOrient);
+      window.addEventListener('deviceorientation', onOrient);
+
+      setTimeout(() => {
+        if (!settled) {
+          cleanup();
+          btn.textContent = t('compassBtn', null, state.lang);
+          showStatus(t('compassUnavailable', null, state.lang));
+        }
+      }, 2000);
+    });
+
+    document.getElementById('geo-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('geo-btn');
+      btn.textContent = t('geoLocating', null, state.lang);
+
+      const fallbackIpDetect = async () => {
+        try {
+          const res = await fetch(`/api/detect-location?lang=${encodeURIComponent(state.lang)}`, { method: 'POST' });
+          const data = await res.json();
+          if (data && data.config) {
+            state.city = data.config.city;
+            state.lat = data.config.lat;
+            state.lon = data.config.lon;
+            renderControls();
+            await refreshLiveState();
+          }
+        } finally {
+          btn.textContent = t('geoBtn', null, state.lang);
+        }
+      };
+
+      if (!navigator.geolocation) {
+        await fallbackIpDetect();
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          try {
+            const lat = pos.coords.latitude;
+            const lon = pos.coords.longitude;
+            const res = await fetch(`/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&lang=${encodeURIComponent(state.lang)}`);
+            const place = await res.json();
+            const movedFar = haversineDistKm(state.lat, state.lon, lat, lon) > 55;
+            if (place.resolved && place.city && !isCoordLabel(place.city)) {
+              state.city = place.city;
+            } else if (!state.city || isCoordLabel(state.city) || movedFar) {
+              state.city = place.city || state.city;
+            }
+            state.lat = lat;
+            state.lon = lon;
+            renderControls();
+            await syncConfigToServer('gps');
+            await refreshLiveState();
+          } catch {
+            await fallbackIpDetect();
+          } finally {
+            btn.textContent = t('geoBtn', null, state.lang);
+          }
+        },
+        async () => {
+          await fallbackIpDetect();
+        },
+        { enableHighAccuracy: false, timeout: 6000 }
+      );
+    });
+
+    document.getElementById('copy-cherry-btn').addEventListener('click', async () => {
+      const snippet = `@import url("http://127.0.0.1:47890/adapters/cherry-studio/theme.css?lang=${state.lang}");`;
+      const btn = document.getElementById('copy-cherry-btn');
+      try {
+        await navigator.clipboard.writeText(snippet);
+        btn.textContent = t('copiedCherryBtn', null, state.lang);
+      } catch {
+        btn.textContent = t('copyCherryManual', null, state.lang);
+      }
+      setTimeout(() => {
+        btn.textContent = t('copyCherryBtn', null, state.lang);
+      }, 2000);
+    });
+
+    document.getElementById('collapse-btn').addEventListener('click', () => {
+      document.getElementById('control-bar').classList.add('hidden');
+      document.getElementById('expand-btn').classList.remove('hidden');
+    });
+    document.getElementById('expand-btn').addEventListener('click', () => {
+      document.getElementById('control-bar').classList.remove('hidden');
+      document.getElementById('expand-btn').classList.add('hidden');
+    });
+
+    applyStaticI18n();
+    renderControls();
+    updateScene();
+    loadInitialConfig().then(() => refreshLiveState());
+    setInterval(() => {
+      if (state.mode === 'live') updateScene();
+    }, 30000);
+    setInterval(refreshLiveState, 5 * 60 * 1000);
+  </script>
+  <script type="module" src="/antigravity-panel.js"></script>
+</body>
+</html>
+

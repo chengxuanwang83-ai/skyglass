@@ -1,0 +1,65 @@
+# SkyGlass 天景引擎
+
+**SkyGlass** 是一个零外部依赖的本地实时天景、天文气象与自适应磨砂玻璃 UI 引擎，面向 AI 桌面工作区打造。
+
+[English](README.md) | 简体中文
+
+## 效果预览
+
+| 日落晚霞 | 晴朗夜空与真实星图 |
+| :---: | :---: |
+| ![日落晚霞](docs/previews/sunset-afterglow.png) | ![晴朗夜晚](docs/previews/clear-night.png) |
+| **夜间降雨** | **白天雷暴自动深色对比度** |
+| ![晚上下雨](docs/previews/night-rain.png) | ![白天雷暴](docs/previews/day-storm.png) |
+
+## 核心功能
+
+- **免 Key 实时气象与多源逆地理定位**：通过 Open-Meteo 实时获取气温、云量云型、风速、能见度与空气质量；自动定位采用 `photon.komoot.io`、`api-bdc.net` 与 `api.bigdatacloud.net` 三源并发竞速，并带有本地缓存与常见城市近邻兜底。
+- **真实球面天文计算**：按城市经纬度实时计算太阳仰角、日出日落时间、29.53 天连续月相与球面月位、J2000 亮星表、星座连线、银河赤道带以及金木火土四颗行星（含土星光环），支持按窗外朝向进行极射投影。
+- **实时空间天气与天象**：
+  - **极光**：接入 NOAA SWPC 实时地磁 Kp 指数与 OVATION 极光卵格点数据，呈现多层丝绸状极光帷幕。
+  - **日月食**：内置 2026–2030 年 NASA 日食与月食目录，支持白昼日全食天色暗化、日冕、钻石环及本地下次食象倒计时。
+  - **流星雨与火流星**：支持辐射点方向流星群爆发，实时同步全球流星监测网 GMN 活跃度与 NASA JPL CNEOS 官方火流星记录。
+- **天空亮度自适应磨砂玻璃**：实时采样背景亮度，当进入夜晚或阴雨雷暴天气时自动切换为高对比深色玻璃与亮白文字；零下低温时触发冰霜描边效果。
+- **中英日三语切换**：控制面板支持 中文 / English / 日本語 一键切换并持久化保存。
+
+## 快速开始
+
+需安装 **Node.js 18 或更高版本**，零第三方 npm 依赖：
+
+```bash
+git clone https://github.com/chengxuanwang83-ai/skyglass.git
+cd skyglass
+npm start
+```
+
+启动后在浏览器访问 `http://127.0.0.1:47890` 即可打开实时控制面板与交互预览。
+
+## 客户端适配一览
+
+| 适配目标 | 目录 | 支持平台 | 接入方式 | 说明 |
+| --- | --- | --- | --- | --- |
+| 浏览器预览与控制面板 | `public/` | Windows / macOS / Linux | 本地 HTTP（`127.0.0.1:47890`） | 完全无侵入，不修改任何客户端 |
+| Cherry Studio | [`adapters/cherry-studio/`](adapters/cherry-studio/README.md) | Windows / macOS / Linux | 一行自定义 CSS `@import` | 无侵入式接入，实时提供动态 SVG 天空背景与悬浮状态卡 |
+| Antigravity 桌面端 | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | 仅限 Windows | 可选本地 `resources/app.asar` 补丁 | 仅用 Python 3.9+ 标准库；安装前完整备份并做 SHA-256 校验，支持一键还原，右上角按钮可随时切换回原版界面。已在 Antigravity 2.36–2.37 验证；客户端官方更新后需重新应用补丁 |
+| Antigravity 自动启停桥接 | [`adapters/antigravity-autostart/`](adapters/antigravity-autostart/README.md) | Windows（WMI）/ 跨平台 | 可选 MCP 插件 | 随 Antigravity 启动自动拉起本地引擎，退出后延时 120 秒关闭以免重打补丁中断 |
+
+## 架构概览
+
+- `src/core/astronomy.js` — 前后端共享的纯 JS 太阳、月球、星图、行星、食象与流星计算核心
+- `src/core/weather.js` — Open-Meteo 实时天气与多语言城市搜索解析
+- `src/core/aurora.js` 与 `src/core/meteors.js` — NOAA 实时极光、GMN 流星监测网与 NASA 火流星数据源
+- `src/core/config.js` — 本地配置持久化与多源并发逆地理编码兜底
+- `src/core/backdrop-svg.js` — 为纯 CSS 适配客户端生成动态 SVG 天空背景与状态卡片
+- `src/server.js` — 仅监听 `127.0.0.1:47890` 的本地 HTTP 服务与生命周期管理
+- `public/` — Canvas 2D 天景渲染器（`sky-engine.js`）、磨砂玻璃样式变量（`glass.css`）、三语字典（`i18n.js`）与控制面板（`index.html`）
+
+## 隐私与安全边界
+
+- 服务端严格绑定于 `127.0.0.1:47890` 本机回环地址，不对外网暴露端口。
+- 无任何统计埋点、无遥测上报、无第三方 npm 依赖。
+- 仅请求公开的气象天文与地理接口（Open-Meteo、NOAA SWPC、GMN、NASA JPL CNEOS、Photon / BigDataCloud），不会读取或传输任何应用凭据或对话内容。
+
+## 免责声明
+
+本项目以 [MIT License](LICENSE) 开源，为独立非官方定制工具。核心引擎、网页预览与 Cherry Studio CSS 样式完全不改动第三方客户端文件；`adapters/antigravity-patch/` 为可选的本地 Windows 客户端补丁，仅在本机修改 `resources/app.asar` 并保存可逐字节还原的原始备份。本仓库不包含或分发任何专有软件二进制文件，与 Google、OpenAI、Anthropic 及 Cherry Studio 均无官方关联。

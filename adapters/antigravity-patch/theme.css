@@ -1,0 +1,392 @@
+html[data-sg-sky] {
+  --sg-panel: rgb(14 24 46 / .36);
+  --sg-floating: rgb(16 28 52 / .62);
+  --sg-glass-bar: rgb(12 22 42 / .24);
+  --sg-btn-bg: rgb(255 255 255 / .10);
+  --sg-btn-hover: rgb(255 255 255 / .16);
+  --sg-tint: rgb(190 220 255 / .11);
+  --sg-edge: rgb(210 232 255 / .20);
+  --sg-ink: #f4f8ff;
+  --sg-secondary-ink: #cddbf0;
+  --sg-stage-ink: #f4f8ff;
+  --sg-text-shadow: 0 1px 6px rgb(4 10 24 / .55);
+  --sg-track: rgb(0 0 0 / .32);
+}
+html[data-sg-sky="day"] { --sg-stage-ink: #0b2036; }
+html:is([data-sg-sky="day"]:not([data-sg-palette="dark"]),[data-sg-sky][data-sg-palette="light"]) {
+  --sg-panel: rgb(225 243 255 / .30);
+  --sg-floating: rgb(226 243 255 / .58);
+  --sg-glass-bar: rgb(218 240 255 / .20);
+  --sg-btn-bg: rgb(255 255 255 / .24);
+  --sg-btn-hover: rgb(255 255 255 / .34);
+  --sg-tint: rgb(18 58 96 / .09);
+  --sg-edge: rgb(16 52 86 / .18);
+  --sg-ink: #0b2036;
+  --sg-secondary-ink: #24405b;
+  --sg-stage-ink: #0b2036;
+  --sg-text-shadow: 0 1px 4px rgb(255 255 255 / .35);
+  --sg-track: rgb(15 45 78 / .18);
+}
+html[data-sg-sky], [data-sg-sky] body { background: transparent !important; color: var(--sg-ink); }
+html[data-sg-sky] body, html[data-sg-sky] body[data-agy-theme] {
+  isolation:isolate;
+  --foreground:var(--sg-ink); --color-foreground:var(--sg-ink);
+  --muted-foreground:var(--sg-secondary-ink); --color-muted-foreground:var(--sg-secondary-ink);
+  --color-placeholder:var(--sg-secondary-ink);
+  --color-sidebar-muted:var(--sg-hover-fill); --color-sidebar-secondary:var(--sg-selected-fill);
+  --color-card-border:var(--sg-edge); --color-border:var(--sg-edge);
+  --color-muted:var(--sg-tint); --color-secondary:var(--sg-tint);
+  --color-secondary-foreground:var(--sg-ink);
+  --color-card:var(--sg-floating); --color-background:var(--sg-floating);
+}
+#sg-sky { position:fixed; inset:0; width:100vw; height:100vh; z-index:-1; pointer-events:none; }
+[data-sg-sky] :is(#root,#app,main,[role="main"],.agy-shell,.agy-inset-shell,[data-main-content-body],
+  .browser-hole-opaque:has([data-main-content-body]),.agy-shell .bg-sidebar) {
+  background-color:transparent !important;
+}
+[data-sg-sky] .agy-home { color:var(--sg-stage-ink); text-shadow:var(--sg-text-shadow); }
+[data-sg-sky] .agy-home :is(h1,h2) { color:var(--sg-stage-ink) !important; }
+[data-sg-sky] :is(.agy-shell > .bg-sidebar,.agy-shell .bg-sidebar.flex-col:has(> .overflow-y-auto),
+  .surface-composer,aside,nav,[data-message-id],[data-message-author-role],article,[data-slot="card"],#sg-weather) {
+  background-color:var(--sg-panel) !important;
+  color:var(--sg-ink); border-color:var(--sg-edge);
+  backdrop-filter:var(--sg-blur);
+}
+[data-sg-sky] :is([role="menu"],[role="dialog"],[role="listbox"]) {
+  background-color:var(--sg-floating) !important; color:var(--sg-ink);
+  border:1px solid var(--sg-edge) !important; backdrop-filter:blur(22px) saturate(135%);
+}
+[data-sg-sky] .surface-composer {
+  box-shadow:inset 0 0 0 1px var(--sg-edge),0 8px 28px rgb(8 16 38 / .14) !important;
+}
+[data-sg-sky] .surface-composer:focus-within {
+  box-shadow:inset 0 0 0 1px var(--sg-secondary-ink),0 8px 28px rgb(8 16 38 / .18) !important;
+}
+[data-sg-sky] .surface-composer-card {
+  background:var(--sg-btn-bg) !important; color:var(--sg-ink);
+  box-shadow:none !important; border-color:var(--sg-edge) !important;
+}
+[data-sg-sky] :is(.agy-sidebar-row:hover,.agy-sidebar-row[aria-current],.bg-sidebar .bg-card) {
+  background-color:var(--sg-tint) !important; color:var(--sg-ink);
+}
+[data-sg-sky] [data-testid="pane-titlebar-toolbar"] button,
+[data-sg-sky] :is([data-testid="toggle-aux-sidebar"],[data-testid="toggle-maximize-pane"]),
+[data-sg-sky] #sg-switch {
+  background-color:var(--sg-btn-bg) !important;
+  border-color:var(--sg-edge) !important;
+  color:var(--sg-ink) !important;
+  backdrop-filter:blur(12px);
+}
+[data-sg-sky] [data-testid="pane-titlebar-toolbar"] button:enabled:is(:hover,:focus-visible),
+[data-sg-sky] :is([data-testid="toggle-aux-sidebar"],[data-testid="toggle-maximize-pane"]):enabled:is(:hover,:focus-visible),
+[data-sg-sky] #sg-switch:hover {
+  background-color:var(--sg-btn-hover) !important;
+}
+html[data-sg-sky] body [data-sg-role="new-chat"] {
+  background:var(--sg-btn-bg) !important;
+  border:1px solid var(--sg-edge) !important;
+  color:var(--sg-ink) !important;
+  box-shadow:none !important;
+  backdrop-filter:blur(12px);
+}
+html[data-sg-sky] body [data-sg-role="new-chat"] :is(span,svg,p,div) {
+  color:var(--sg-ink) !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+html[data-sg-sky] body [data-sg-role="new-chat"]:is(:hover,:focus-visible) {
+  background:var(--sg-btn-hover) !important;
+}
+html[data-sg-sky] body [data-sg-role="new-chat-wrap"] {
+  background:transparent !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+}
+html[data-sg-sky] body [data-sg-role="new-chat-wrap"] > [data-sg-role="new-chat"] {
+  border-radius:inherit;
+}
+html[data-sg-sky] body [data-sg-role="sidebar-nav"] {
+  background:transparent !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+  color:var(--sg-ink) !important;
+}
+html[data-sg-sky] body [data-sg-role="sidebar-nav"]:is(:hover,:focus-visible) {
+  background:var(--sg-hover-fill) !important;
+  color:var(--sg-ink) !important;
+}
+html[data-sg-sky] body [data-sg-role="sidebar-nav"]:is([aria-current],[aria-pressed="true"],[data-selected="true"],.bg-sidebar-secondary) {
+  background:var(--sg-selected-fill) !important;
+  box-shadow:inset 0 0 0 1px var(--sg-edge) !important;
+  color:var(--sg-ink) !important;
+}
+html[data-sg-sky] body [data-sg-role="disclosure"],
+html[data-sg-sky] body [data-sg-role="disclosure"]:is(:hover,:focus-visible) {
+  background:transparent !important;
+  border:0 !important;
+  border-color:transparent !important;
+  box-shadow:none !important;
+  backdrop-filter:none !important;
+}
+html[data-sg-sky] body [data-sg-role="disclosure"] {
+  color:var(--sg-secondary-ink) !important;
+}
+html[data-sg-sky] body [data-sg-role="disclosure"]:is(:hover,:focus-visible) {
+  color:var(--sg-ink) !important;
+}
+[data-sg-sky] [data-testid="pane-titlebar-toolbar"],
+[data-sg-sky] [data-testid="pane-titlebar-toolbar"] > *,
+[data-sg-sky] [data-side-panel-strip],
+[data-sg-sky] .agy-shell header {
+  --shell-canvas:transparent;
+  background-color:transparent !important;
+  backdrop-filter:none !important;
+  box-shadow:none !important;
+  color:var(--sg-ink);
+  text-shadow:var(--sg-text-shadow);
+}
+#sg-weather {
+  position:fixed; bottom:16px; left:12px; z-index:5; max-width:min(210px,38vw);
+  box-sizing:border-box; padding:9px 13px; border:1px solid var(--sg-edge); border-radius:var(--sg-radius-md);
+  box-shadow:0 4px 18px rgb(6 14 34 / .12); font:12px/1.6 system-ui; font-variant-numeric:tabular-nums;
+  color:var(--sg-ink);
+}
+#sg-weather summary { cursor:pointer; font-weight:600; color:var(--sg-ink); }
+#sg-weather > div:first-of-type { white-space:pre-line; padding-top:4px; color:var(--sg-secondary-ink); }
+[data-sg-sky] .bg-sidebar > #sg-weather {
+  position:static; flex:none; margin:6px 8px; max-width:none;
+}
+html[data-sg-sky] { --sg-caption:#142038; }
+html:is([data-sg-sky="day"]:not([data-sg-palette="dark"]),[data-sg-sky][data-sg-palette="light"]) { --sg-caption:#99cef2; }
+html[data-sg-sky] .agy-shell > .bg-sidebar {
+  background-color:var(--sg-glass-bar) !important;
+  backdrop-filter:blur(14px) saturate(125%);
+  color:var(--sg-ink);
+}
+
+/* Conversation surfaces in the Windows Hub. */
+html[data-sg-sky] {
+  --sg-user-fill: rgb(42 64 112 / .48);
+  --sg-reply-fill: rgb(14 26 54 / .58);
+  --sg-selected-fill: rgb(72 110 168 / .44);
+  --sg-hover-fill: rgb(56 88 140 / .34);
+  --sg-chat-link: #9cd5ff;
+}
+html:is([data-sg-sky="day"]:not([data-sg-palette="dark"]),[data-sg-sky][data-sg-palette="light"]) {
+  --sg-user-fill: rgb(208 234 252 / .46);
+  --sg-reply-fill: rgb(225 243 255 / .44);
+  --sg-selected-fill: rgb(110 176 226 / .36);
+  --sg-hover-fill: rgb(168 214 246 / .32);
+  --sg-chat-link: #124f83;
+}
+[data-sg-sky] .agy-user-bubble-frame {
+  padding:0; background:transparent !important; box-shadow:none !important;
+}
+[data-sg-sky] .agy-user-bubble,
+[data-sg-sky] [data-testid="agent-response"]:has([data-markdown-root]) {
+  box-sizing:border-box;
+  color:var(--sg-ink);
+  border:1px solid var(--sg-edge);
+  box-shadow:0 4px 18px rgb(8 18 40 / .09) !important;
+  backdrop-filter:blur(14px) saturate(115%);
+}
+[data-sg-sky] .agy-user-bubble {
+  background:var(--sg-user-fill) !important;
+  border-radius:19px 8px 19px 19px; padding:8px 13px;
+}
+[data-sg-sky] [data-testid="agent-response"]:has([data-markdown-root]) {
+  background:var(--sg-reply-fill) !important;
+  border-radius:8px 19px 19px 19px; padding:10px 12px;
+  min-width:0; max-width:100%;
+}
+[data-sg-sky] [data-markdown-root] a {color:var(--sg-chat-link) !important;}
+html[data-sg-sky] body[data-agy-theme] .agy-sidebar-row:is(:hover,:focus-within) {
+  --row-bg:var(--sg-hover-fill) !important;
+  background:var(--row-bg) !important; color:var(--sg-ink);
+}
+html[data-sg-sky] body[data-agy-theme] .agy-sidebar-row[data-selected="true"] {
+  --row-bg:var(--sg-selected-fill) !important;
+  background:var(--row-bg) !important; color:var(--sg-ink);
+  box-shadow:inset 0 0 0 1px var(--sg-edge);
+}
+html[data-sg-sky] body .agy-sidebar-row .agy-row-actions::before {
+  background:linear-gradient(to right, transparent, var(--row-bg) 28%) !important;
+}
+[data-sg-sky] [data-hover-card-popup] {
+  background:var(--sg-floating) !important; color:var(--sg-ink);
+  border:1px solid var(--sg-edge); box-shadow:0 8px 28px rgb(8 16 38 / .22);
+  backdrop-filter:var(--sg-blur);
+}
+
+[data-sg-sky] [data-main-content-body] .absolute.bottom-0.pointer-events-none.left-4[style*="linear-gradient"] {
+  background-image:none !important;
+}
+
+
+/* Compact command hints and the desktop menu use separate Hub components. */
+html[data-sg-sky] [role="tooltip"].compact-tooltip,
+html[data-sg-sky] #root [data-testid="title-menu-bar"] .surface-opaque:has([data-testid="title-menu-bar-option"]) {
+  background:var(--sg-floating) !important;
+  color:var(--sg-ink) !important;
+  border:1px solid var(--sg-edge);
+  box-shadow:0 4px 16px rgb(8 16 38 / .20) !important;
+}
+html[data-sg-sky] .compact-tooltip :is(kbd,.opacity-50) {
+  color:var(--sg-secondary-ink);
+  opacity:1;
+}
+html[data-sg-sky] [data-testid="title-menu-bar-option"]:enabled:is(:hover,:focus-visible) {
+  background:var(--sg-hover-fill) !important;
+  color:var(--sg-ink);
+}
+
+/* Settings is a separate portal with its own navigation and segmented controls. */
+html[data-sg-sky] .settings-modal-container {
+  --sg-switch-on:#3473ac;
+  --sg-switch-off:#627287;
+  --sg-switch-thumb:#f5f9ff;
+  --color-link:var(--sg-chat-link);
+}
+html[data-sg-sky] .settings-modal-container [data-testid="settings-sidebar"] {
+  background:var(--sg-caption) !important;
+  color:var(--sg-ink);
+  border-inline-end:1px solid var(--sg-edge);
+}
+html[data-sg-sky] .settings-modal-container [data-testid^="settings-nav-item-"]:hover {
+  background:var(--sg-hover-fill) !important;
+}
+html[data-sg-sky] .settings-modal-container :is([data-testid^="settings-nav-item-"].bg-sidebar-secondary,
+  [role="group"] button[data-pressed],[role="group"] button[aria-pressed="true"]) {
+  color:var(--sg-ink) !important;
+  background:var(--sg-selected-fill) !important;
+  box-shadow:inset 0 0 0 1px var(--sg-edge) !important;
+}
+html[data-sg-sky] .settings-modal-container [role="group"]:has(button[aria-pressed]) {
+  background:var(--sg-tint) !important;
+}
+html[data-sg-sky] .settings-modal-container [role="switch"][aria-checked] {
+  background:var(--sg-switch-off) !important;
+  box-shadow:inset 0 0 0 1px var(--sg-edge);
+}
+html[data-sg-sky] .settings-modal-container [role="switch"][aria-checked="true"] {
+  background:var(--sg-switch-on) !important;
+}
+html[data-sg-sky] .settings-modal-container [role="switch"] > span {
+  background:var(--sg-switch-thumb) !important;
+}
+html[data-sg-sky] .settings-modal-container :is(button,a):focus-visible {
+  outline:2px solid var(--sg-chat-link); outline-offset:1px;
+}
+html:is([data-sg-sky="day"]:not([data-sg-palette="dark"]),[data-sg-sky][data-sg-palette="light"]) .settings-modal-container {
+  --sg-switch-on:#25669e;
+  --sg-switch-off:#687c8e;
+}
+
+/* Auxiliary pane launcher and its persistent window controls. */
+html[data-sg-sky] [data-side-panel-body]:not(:has([data-testid="builtin-browser-pane"])) {
+  background:var(--sg-floating) !important;
+  color:var(--sg-ink);
+  box-shadow:inset 1px 0 var(--sg-edge);
+  backdrop-filter:blur(22px) saturate(135%);
+}
+html[data-sg-sky] [data-testid="new-tab-search-input"] {
+  background:var(--sg-tint) !important;
+  color:var(--sg-ink);
+  border-color:var(--sg-edge);
+}
+html[data-sg-sky] [data-testid="new-tab-search-input"]::placeholder { color:var(--sg-secondary-ink); }
+html[data-sg-sky] [data-testid="new-tab-search-input"]:focus-visible {
+  outline:2px solid var(--sg-chat-link); outline-offset:2px;
+}
+html[data-sg-sky] div:has(> [data-testid="toggle-aux-sidebar"]) {
+  --shell-canvas:transparent;
+  background-color:transparent !important;
+  backdrop-filter:none !important;
+  box-shadow:none !important;
+  color:var(--sg-ink);
+}
+html[data-sg-sky] [data-testid="side-panel-new-tab-view"] button:enabled:is(:hover,:focus-visible),
+html[data-sg-sky] :is([data-testid="toggle-aux-sidebar"],[data-testid="toggle-maximize-pane"]):enabled:is(:hover,:focus-visible) {
+  background-color:var(--sg-hover-fill) !important; color:var(--sg-ink);
+}
+
+
+/* Shared Hub tool surfaces. Keep the native browser's page cutout transparent. */
+html[data-sg-sky] [data-side-panel-body] {
+  --background:var(--sg-floating); --card:var(--sg-floating);
+  --sidebar:var(--sg-panel); --foreground:var(--sg-ink);
+  --muted-foreground:var(--sg-secondary-ink); --border:var(--sg-edge);
+  --sg-code-property:#a9ccff; --sg-code-string:#adebbb; --sg-code-keyword:#e6c2ff;
+  --sg-code-number:#ffcf9c; --sg-diff-add:#203f38; --sg-diff-remove:#4b2d3b;
+  --sg-terminal-bg:var(--sg-floating);
+}
+html:is([data-sg-sky="day"]:not([data-sg-palette="dark"]),[data-sg-sky][data-sg-palette="light"]) [data-side-panel-body] {
+  --sg-code-property:#164a80; --sg-code-string:#205930; --sg-code-keyword:#62317a;
+  --sg-code-number:#754016; --sg-diff-add:#dbefe1; --sg-diff-remove:#f4dfe2;
+}
+html[data-sg-sky] [data-side-panel-body] :is(.surface-opaque,.browser-hole-opaque,[data-testid="browser-omnibox-pill"]),
+html[data-sg-sky] [data-testid="fastpick"] {
+  background-color:var(--sg-floating) !important; color:var(--sg-ink);
+  border-color:var(--sg-edge); backdrop-filter:blur(18px) saturate(130%);
+}
+html[data-sg-sky] [data-side-panel-body] :is(.bg-diffEditor-insertedLineBackground,.bg-diffEditor-removedLineBackground) {
+  background-image:none !important;
+}
+html[data-sg-sky] [data-side-panel-body] .bg-diffEditor-insertedLineBackground {background-color:var(--sg-diff-add) !important;}
+html[data-sg-sky] [data-side-panel-body] .bg-diffEditor-removedLineBackground {background-color:var(--sg-diff-remove) !important;}
+html[data-sg-sky] [data-side-panel-body] :is(.line-content,.token) {color:var(--sg-ink) !important;}
+html[data-sg-sky] [data-side-panel-body] .token:is(.property,.function,.tag,.class-name) {color:var(--sg-code-property) !important;}
+html[data-sg-sky] [data-side-panel-body] .token:is(.string,.attr-value,.inserted) {color:var(--sg-code-string) !important;}
+html[data-sg-sky] [data-side-panel-body] .token:is(.keyword,.boolean,.important) {color:var(--sg-code-keyword) !important;}
+html[data-sg-sky] [data-side-panel-body] .token:is(.number,.constant,.deleted) {color:var(--sg-code-number) !important;}
+html[data-sg-sky] [data-side-panel-body] :is(.token.comment,.text-editorLineNumber-foreground) {color:var(--sg-secondary-ink) !important;}
+html[data-sg-sky] [data-side-panel-body] :is(.xterm-scrollable-element,.xterm-viewport) {
+  background-color:var(--sg-terminal-bg) !important;
+}
+html[data-sg-sky] [data-side-panel-body] .xterm-rows {color:var(--sg-ink) !important;}
+html[data-sg-sky] [data-side-panel-body] .xterm-rows .xterm-cursor-block {
+  background-color:var(--sg-ink) !important; color:var(--sg-terminal-bg) !important;
+}
+
+/* Swarm renders its own light document; tint just this extension in a dark Hub palette. */
+html[data-sg-sky="dusk"]:not([data-sg-palette="light"]):has(body.theme-light) iframe[data-testid="sidecar-iframe"][title="Swarm"],
+html[data-sg-sky][data-sg-palette="dark"]:has(body.theme-light) iframe[data-testid="sidecar-iframe"][title="Swarm"] {
+  filter:invert(.91) hue-rotate(180deg);
+}
+
+/* 2.37 moved the menu canvas and added a sticky search field in Settings. */
+html[data-sg-sky] .agy-shell > :has([data-testid="title-menu-bar"]) {
+  --shell-canvas:transparent;
+  background-color:var(--sg-glass-bar) !important;
+  backdrop-filter:blur(14px) saturate(125%);
+  color:var(--sg-ink);
+}
+html[data-sg-sky] .text-sidebar-muted {color:var(--sg-secondary-ink);}
+html[data-sg-sky] [data-testid="settings-sidebar"] .sticky:has([data-testid="settings-search-input"]) {
+  background-color:var(--sg-floating) !important;
+}
+html[data-sg-sky] .agy-field:has(> [data-testid="settings-search-input"]) {
+  background:var(--sg-tint) !important;
+  border-color:var(--sg-edge);
+}
+html[data-sg-sky] .agy-field:has(> [data-testid="settings-search-input"]:focus) {
+  outline:1px solid var(--sg-chat-link);
+}
+html[data-sg-sky] [data-testid="settings-search-input"]::placeholder {color:var(--sg-secondary-ink);}
+html[data-sg-sky] [data-testid="settings-search-results"] .bg-sidebar-secondary {
+  background:var(--sg-selected-fill) !important; color:var(--sg-ink);
+}
+
+/* The native browser opens a separate surface. Only clear the chat pane backing;
+   the browser keeps its own content cutout and hit testing. */
+html[data-sg-sky] body[data-has-browser-hole="true"] [data-main-content-body] [data-pane-id]:has([data-chat-drop-id], .agy-home),
+html[data-sg-sky] body[data-has-browser-hole="true"] [data-main-content-body] [data-pane-id] > :is([data-chat-drop-id], .agy-home) {
+  background:transparent !important;
+}
+html[data-sg-sky] body[data-has-browser-hole="true"] :is([data-side-panel-strip],[data-testid="pane-titlebar-toolbar"]) {
+  --shell-canvas:transparent;
+  background-color:transparent !important;
+  backdrop-filter:none !important;
+  box-shadow:none !important;
+}

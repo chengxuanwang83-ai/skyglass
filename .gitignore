@@ -1,0 +1,9 @@
+node_modules/
+skyglass.config.json
+skyglass.antigravity.json
+skyglass.antigravity.json.receipt
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db

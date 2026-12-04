@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "skyglass-autostart": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/autostart-bridge.mjs"
+      ]
+    }
+  }
+}

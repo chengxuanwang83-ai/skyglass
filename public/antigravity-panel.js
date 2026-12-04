@@ -1,0 +1,116 @@
+import { getLang, t } from '/i18n.js';
+
+const area = document.querySelector('#ag-controls');
+const button = area.querySelector('button');
+const preset = area.querySelector('select');
+const output = area.querySelector('output');
+let installation = 'ready';
+let timer;
+let lastStatus = null;
+let lastErrorKey = null;
+
+function buttonKeyFor(status) {
+  if (status === 'install') return 'agBtnInstall';
+  if (status === 'update') return 'agBtnUpdate';
+  return 'agBtnApply';
+}
+
+function renderStatus() {
+  button.textContent = t(buttonKeyFor(installation), null, getLang());
+  if (!lastStatus) return;
+  if (lastStatus.applied) {
+    const suffix = lastStatus.city ? ' · ' + lastStatus.city : ' · ' + t('agAppliedOriginal', null, getLang());
+    output.textContent = t('agApplied', null, getLang()) + suffix;
+  } else if (lastStatus.online !== undefined) {
+    output.textContent = t(lastStatus.online ? 'agWaiting' : 'agNextOpen', null, getLang());
+  }
+}
+
+async function api(action, data) {
+  let res;
+  try {
+    res = await fetch('/api/antigravity/' + action, data === undefined ? { cache: 'no-store' } : {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-SkyGlass-Panel': '1' },
+      body: JSON.stringify(data)
+    });
+  } catch {
+    const labelKey = {
+      install: 'agActionInstall',
+      apply: 'agActionApply',
+      status: 'agActionStatus',
+      installation: 'agActionInspection'
+    }[action] || 'agActionApply';
+    lastStatus = null;
+    lastErrorKey = labelKey;
+    throw Error(t('agNoResponse', { action: t(labelKey, null, getLang()) }, getLang()));
+  }
+  const result = await res.json();
+  if (!res.ok) throw Error(result.error || t('agFail', null, getLang()));
+  lastErrorKey = null;
+  return result;
+}
+
+async function inspect() {
+  installation = (await api('installation')).status;
+  renderStatus();
+}
+
+async function track(revision) {
+  clearTimeout(timer);
+  const status = await api('status');
+  if (status.settings.revision !== revision) return;
+  if (status.receipt?.revision === revision) {
+    lastStatus = { applied: true, city: status.receipt.city || '' };
+    renderStatus();
+    return;
+  }
+  lastStatus = { applied: false, online: Boolean(status.online) };
+  renderStatus();
+  timer = setTimeout(() => track(revision).catch(showError), 2000);
+}
+
+function showError(error) {
+  lastStatus = null;
+  output.textContent = error.message;
+}
+
+window.addEventListener('skyglass:langchange', () => {
+  renderStatus();
+  if (lastErrorKey) {
+    output.textContent = t('agNoResponse', { action: t(lastErrorKey, null, getLang()) }, getLang());
+  }
+});
+
+button.onclick = async () => {
+  button.disabled = true;
+  clearTimeout(timer);
+  try {
+    await inspect();
+    if (installation !== 'ready') {
+      if (!confirm(t('agConfirmInstall', null, getLang()))) return;
+      lastStatus = null;
+      output.textContent = t('agInstalling', null, getLang());
+      await api('install', {});
+      await inspect();
+      if (installation !== 'ready') throw Error(t('agInstallRetry', null, getLang()));
+    }
+    const next = await api('apply', { enabled: preset.value !== 'off', palette: preset.value === 'off' ? 'auto' : preset.value });
+    await track(next.revision);
+  } catch (e) {
+    showError(e);
+  } finally {
+    button.disabled = false;
+  }
+};
+
+try {
+  const status = await api('status');
+  preset.value = status.settings.enabled ? status.settings.palette : 'off';
+  await inspect();
+  if (status.settings.revision) await track(status.settings.revision);
+} catch (e) {
+  showError(e);
+} finally {
+  button.disabled = false;
+}

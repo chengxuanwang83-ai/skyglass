@@ -1,0 +1,191 @@
+/* SkyGlass Cherry Studio Theme Adapter (Dynamic CSS + Embedded Live Sky & HUD Card) */
+
+:root,
+.light,
+body[theme-mode="light"] {
+  --sg-main-bg: rgba(255, 255, 255, 0.52);
+  --sg-main-blur: none;
+  --color-background: rgba(255, 255, 255, 0.52) !important;
+  --color-background-soft: rgba(255, 255, 255, 0.64) !important;
+  --color-background-mute: rgba(255, 255, 255, 0.48) !important;
+  --color-background-opacity: rgba(255, 255, 255, 0.56) !important;
+  --navbar-background: rgba(255, 255, 255, 0.56) !important;
+  --chat-background: rgba(255, 255, 255, 0.48) !important;
+  --chat-background-user: rgba(255, 255, 255, 0.78) !important;
+  --chat-background-assistant: rgba(255, 255, 255, 0.72) !important;
+  --color-border: rgba(255, 255, 255, 0.45) !important;
+
+  --background: rgba(255, 255, 255, 0.52) !important;
+  --card: rgba(255, 255, 255, 0.74) !important;
+  --sidebar: rgba(255, 255, 255, 0.56) !important;
+  --sidebar-background: rgba(255, 255, 255, 0.56) !important;
+  --muted: rgba(255, 255, 255, 0.46) !important;
+  --secondary: rgba(255, 255, 255, 0.56) !important;
+  --popover: rgba(255, 255, 255, 0.92) !important;
+}
+
+.dark,
+body[theme-mode="dark"] {
+  --sg-main-bg: transparent;
+  --sg-main-blur: none;
+  --color-background: transparent !important;
+  --color-background-soft: rgba(16, 22, 42, 0.56) !important;
+  --color-background-mute: rgba(20, 26, 50, 0.42) !important;
+  --color-background-opacity: rgba(16, 22, 42, 0.44) !important;
+  --navbar-background: rgba(14, 18, 36, 0.42) !important;
+  --chat-background: transparent !important;
+  --chat-background-user: rgba(255, 255, 255, 0.16) !important;
+  --chat-background-assistant: rgba(16, 22, 42, 0.52) !important;
+  --color-border: rgba(255, 255, 255, 0.18) !important;
+
+  --background: transparent !important;
+  --card: rgba(16, 22, 42, 0.52) !important;
+  --sidebar: rgba(14, 18, 38, 0.48) !important;
+  --sidebar-background: rgba(14, 18, 38, 0.48) !important;
+  --muted: rgba(255, 255, 255, 0.1) !important;
+  --secondary: rgba(255, 255, 255, 0.14) !important;
+  --popover: rgba(18, 22, 42, 0.92) !important;
+}
+
+html,
+body {
+  background-color: transparent !important;
+  background-image: url("{{BACKDROP_DATA_URI}}") !important;
+  background-size: cover !important;
+  background-position: center center !important;
+  background-repeat: no-repeat !important;
+  background-attachment: fixed !important;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image: url("{{BACKDROP_DATA_URI}}");
+  background-size: cover;
+  background-position: center center;
+  background-repeat: no-repeat;
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* Keep structural layout wrappers transparent */
+#root > div,
+#root > div > div,
+[data-panel-group],
+[data-panel],
+.ant-layout,
+.ant-layout-content,
+.ant-tabs-content-holder,
+.ant-tabs-content,
+.ant-tabs-tabpane,
+#content-container #messages,
+#messages-container,
+.bg-background {
+  background-color: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Main chat viewport stays sharp (no full-screen blur) so stars, moon, clouds, and hills shine clearly */
+main,
+#content-container,
+#chat,
+#chat-container,
+[class*="ChatMain"],
+[class*="ChatContainer"],
+[class*="ContentContainer"],
+[class*="AssistantsContainer"],
+[class*="TopicContainer"],
+.bg-white {
+  background-color: var(--sg-main-bg) !important;
+  backdrop-filter: var(--sg-main-blur) !important;
+  -webkit-backdrop-filter: var(--sg-main-blur) !important;
+}
+
+/* Frosted-glass UI chrome: sidebars, right context panel, settings, message bubbles, and input box */
+aside,
+header,
+#app-sidebar,
+.ant-layout-sider,
+.bg-sidebar,
+[data-sidebar="sidebar"],
+[class*="Sidebar"],
+[class*="Navbar"] {
+  background-color: var(--sidebar) !important;
+  border-color: var(--color-border) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+}
+
+[class*="SettingContainer"],
+[class*="RightPanel"],
+.ant-card,
+.bg-card {
+  background-color: var(--card) !important;
+  border-color: var(--color-border) !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+}
+
+.message-content-container {
+  background-color: var(--chat-background-assistant) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 14px !important;
+  backdrop-filter: blur(16px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(140%) !important;
+}
+
+#inputbar,
+[class*="InputBar"],
+[id*="inputbar"] {
+  background-color: var(--color-background-soft) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: 16px !important;
+  backdrop-filter: blur(18px) saturate(145%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(145%) !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16) !important;
+}
+
+#inputbar textarea,
+#inputbar textarea.ant-input {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* Keep dropdown menus, tooltips, and modals crisp and readable */
+[role="dialog"],
+[role="menu"],
+[role="listbox"],
+.ant-modal-content,
+.ant-dropdown-menu,
+.ant-popover-inner,
+.ant-select-dropdown {
+  background-color: var(--popover) !important;
+  backdrop-filter: blur(20px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(150%) !important;
+}
+
+/* Weather + Astronomy HUD (with optional Quota card) in the bottom-left sidebar area */
+body::after {
+  content: "";
+  position: fixed;
+  left: 58px;
+  bottom: 14px;
+  width: 224px;
+  height: {{HUD_HEIGHT}}px;
+  z-index: 9999;
+  pointer-events: none;
+  background-image: url("{{HUD_CARD_DATA_URI}}");
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+}

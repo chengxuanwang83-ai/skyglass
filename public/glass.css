@@ -1,0 +1,121 @@
+:root {
+  --sg-radius-lg: 18px;
+  --sg-radius-md: 12px;
+  --sg-radius-pill: 999px;
+  --sg-blur: blur(22px) saturate(145%);
+  --sg-transition: background-color 360ms ease, border-color 360ms ease, color 360ms ease, box-shadow 360ms ease;
+}
+
+.skyglass-theme-dark {
+  --sg-surface: rgba(16, 18, 36, 0.34);
+  --sg-surface-strong: rgba(18, 22, 42, 0.5);
+  --sg-card: rgba(255, 255, 255, 0.08);
+  --sg-bubble-user: rgba(255, 255, 255, 0.15);
+  --sg-bubble-ai: rgba(16, 20, 40, 0.38);
+  --sg-border: rgba(255, 255, 255, 0.2);
+  --sg-border-subtle: rgba(255, 255, 255, 0.12);
+  --sg-text: #ffffff;
+  --sg-muted: rgba(255, 255, 255, 0.72);
+  --sg-shadow: 0 12px 36px rgba(0, 0, 0, 0.24);
+  --sg-accent: #38bdf8;
+}
+
+.skyglass-theme-bright {
+  --sg-surface: rgba(16, 26, 46, 0.36);
+  --sg-surface-strong: rgba(16, 26, 46, 0.52);
+  --sg-card: rgba(16, 26, 46, 0.26);
+  --sg-bubble-user: rgba(16, 26, 46, 0.44);
+  --sg-bubble-ai: rgba(16, 26, 46, 0.36);
+  --sg-border: rgba(255, 255, 255, 0.28);
+  --sg-border-subtle: rgba(255, 255, 255, 0.16);
+  --sg-text: #ffffff;
+  --sg-muted: rgba(255, 255, 255, 0.8);
+  --sg-shadow: 0 12px 36px rgba(10, 20, 40, 0.2);
+  --sg-accent: #38bdf8;
+}
+
+.sg-glass {
+  background-color: var(--sg-surface);
+  backdrop-filter: var(--sg-blur);
+  -webkit-backdrop-filter: var(--sg-blur);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow);
+  color: var(--sg-text);
+  transition: var(--sg-transition);
+}
+
+.sg-glass-strong {
+  background-color: var(--sg-surface-strong);
+  backdrop-filter: var(--sg-blur);
+  -webkit-backdrop-filter: var(--sg-blur);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow);
+  color: var(--sg-text);
+  transition: var(--sg-transition);
+}
+
+.sg-card {
+  background-color: var(--sg-card);
+  border: 1px solid var(--sg-border-subtle);
+  border-radius: var(--sg-radius-md);
+  transition: var(--sg-transition);
+}
+
+.sg-pill {
+  background-color: var(--sg-surface);
+  backdrop-filter: var(--sg-blur);
+  -webkit-backdrop-filter: var(--sg-blur);
+  border: 1px solid var(--sg-border);
+  border-radius: var(--sg-radius-pill);
+  box-shadow: var(--sg-shadow);
+  color: var(--sg-text);
+  transition: var(--sg-transition);
+}
+
+.sg-bubble-user {
+  background-color: var(--sg-bubble-user);
+  backdrop-filter: var(--sg-blur);
+  -webkit-backdrop-filter: var(--sg-blur);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow);
+  color: var(--sg-text);
+  transition: var(--sg-transition);
+}
+
+.sg-bubble-ai {
+  background-color: var(--sg-bubble-ai);
+  backdrop-filter: var(--sg-blur);
+  -webkit-backdrop-filter: var(--sg-blur);
+  border: 1px solid var(--sg-border);
+  box-shadow: var(--sg-shadow);
+  color: var(--sg-text);
+  transition: var(--sg-transition);
+}
+
+@keyframes sgPulseDot {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.84);
+  }
+}
+
+.sg-dot-pulse {
+  animation: sgPulseDot 1.6s ease-in-out infinite;
+}
+
+/* Sub-zero icy frost rim texture for glass cards & bubbles */
+body.skyglass-frost .sg-glass,
+body.skyglass-frost .sg-card,
+body.skyglass-frost .sg-pill,
+body.skyglass-frost .sg-bubble-user,
+body.skyglass-frost .sg-bubble-ai {
+  border-color: rgba(210, 240, 255, 0.52);
+  box-shadow:
+    var(--sg-shadow),
+    inset 0 0 18px rgba(200, 236, 255, 0.24),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}

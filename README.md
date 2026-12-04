@@ -1,0 +1,65 @@
+# SkyGlass
+
+**SkyGlass** is a zero-dependency local atmospheric sky, real-time astronomy, and luminance-adaptive frosted-glass UI engine built for AI desktop workspaces.
+
+English | [简体中文](README.zh-CN.md)
+
+## Previews
+
+| Sunset Afterglow | Clear Night & Starfield |
+| :---: | :---: |
+| ![Sunset Afterglow](docs/previews/sunset-afterglow.png) | ![Clear Night](docs/previews/clear-night.png) |
+| **Night Rain** | **Daytime Thunderstorm** |
+| ![Night Rain](docs/previews/night-rain.png) | ![Daytime Thunderstorm](docs/previews/day-storm.png) |
+
+## Features
+
+- **Real-Time Weather & Multi-Source Geocoding**: Fetches live weather, cloud cover, wind, visibility, and air quality via Open-Meteo with zero API keys required. Includes multi-provider reverse geocoding (`photon.komoot.io`, `api-bdc.net`, `api.bigdatacloud.net`) with offline nearby-city fallback.
+- **True Spherical Astronomy**: Computes solar trajectory, sunrise/sunset, continuous 29.53-day lunar phase, J2000 bright-star catalog, constellations, analytical Milky Way, 4 naked-eye planets (Venus, Mars, Jupiter, Saturn with rings), and compass-based stereographic viewport projection.
+- **Live Space Weather & Celestial Events**:
+  - **Aurora**: Real-time NOAA SWPC Kp index and OVATION aurora oval data rendered as multi-layer silky drapery.
+  - **Eclipses**: Built-in 2026–2030 NASA solar and lunar eclipse catalog with daytime totality darkening, corona, diamond ring, and local countdown.
+  - **Meteors**: Active radiant-point showers, live Global Meteor Network (GMN) flux, and NASA JPL CNEOS fireball reports.
+- **Luminance-Adaptive Frosted Glass**: Measures live sky luminance and automatically switches between light glass and high-contrast dark glass, plus sub-zero frost rims and rain/snow/thunderstorm canvas effects.
+- **Trilingual UI**: Built-in English (`en`), Simplified Chinese (`zh`), and Japanese (`ja`) language switcher in the local control panel (`http://127.0.0.1:47890`).
+
+## Quick Start
+
+Requires **Node.js 18+** with zero external npm dependencies:
+
+```bash
+git clone https://github.com/chengxuanwang83-ai/skyglass.git
+cd skyglass
+npm start
+```
+
+Open `http://127.0.0.1:47890` in your browser to use the interactive preview and control panel.
+
+## Workspace Adapters
+
+| Target | Location | Platform | Integration Method | Notes |
+| --- | --- | --- | --- | --- |
+| Browser Preview & Control Panel | `public/` | Windows / macOS / Linux | Local HTTP (`127.0.0.1:47890`) | Completely non-invasive; zero client edits |
+| Cherry Studio | [`adapters/cherry-studio/`](adapters/cherry-studio/README.md) | Windows / macOS / Linux | 1-line Custom CSS `@import` | Non-invasive; serves live animated SVG backdrop + HUD card |
+| Antigravity Desktop | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | Windows only | Optional local `resources/app.asar` patch | Python 3.9+ stdlib; SHA-256 verified full backup, 1-click uninstall, and in-app toggle back to native UI. Verified on Antigravity 2.36–2.37; official client updates require reapplying the patch |
+| Antigravity Autostart Bridge | [`adapters/antigravity-autostart/`](adapters/antigravity-autostart/README.md) | Windows (WMI) / Cross-platform | Optional MCP bridge plugin | Auto-starts `src/server.js` on launch with 120s delayed shutdown across restarts |
+
+## Architecture
+
+- `src/core/astronomy.js` — Shared pure-JS solar, lunar, J2000 starfield, planet, eclipse, and meteor engine
+- `src/core/weather.js` — Open-Meteo weather fetcher, multi-language city search, and offline defaults
+- `src/core/aurora.js` & `src/core/meteors.js` — Live NOAA SWPC, GMN meteor flux, and NASA fireball fetchers
+- `src/core/config.js` — Local config storage and multi-source reverse geocoding with offline fallback
+- `src/core/backdrop-svg.js` — Self-contained animated SVG backdrop and HUD generator for CSS-only adapters
+- `src/server.js` — Local HTTP server and lifecycle manager bound strictly to `127.0.0.1:47890`
+- `public/` — Canvas 2D sky engine (`sky-engine.js`), glass design tokens (`glass.css`), i18n dictionary (`i18n.js`), and interactive control panel (`index.html`)
+
+## Privacy & Security
+
+- Binds strictly to `127.0.0.1:47890` (loopback only).
+- Zero telemetry, zero analytics, and zero external npm packages.
+- Only fetches public weather and astronomy endpoints (Open-Meteo, NOAA SWPC, GMN, NASA JPL CNEOS, Photon / BigDataCloud geocoding) and never inspects or transmits user credentials.
+
+## Disclaimer
+
+SkyGlass is an independent, unofficial open-source project under the [MIT License](LICENSE). The core engine, browser preview, and Cherry Studio CSS theme are completely non-invasive. The optional Windows adapter in `adapters/antigravity-patch/` modifies your local `resources/app.asar` installation strictly on-device with an integrity-verified backup and uninstall utility. Nothing in this repository redistributes proprietary binaries, and SkyGlass is not affiliated with or endorsed by Google, OpenAI, Anthropic, or Cherry Studio.

@@ -1,0 +1,6 @@
+{
+  "name": "skyglass-autostart",
+  "displayName": "SkyGlass 后台自启",
+  "version": "0.1.0",
+  "description": "Automatically launches the local SkyGlass server on 127.0.0.1:47890 when Antigravity starts."
+}
