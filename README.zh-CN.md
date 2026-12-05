@@ -11,6 +11,8 @@
 | ![日落晚霞](docs/previews/sunset-afterglow.png) | ![晴朗夜晚](docs/previews/clear-night.png) |
 | **夜间降雨** | **白天雷暴自动深色对比度** |
 | ![晚上下雨](docs/previews/night-rain.png) | ![白天雷暴](docs/previews/day-storm.png) |
+| **大彗星与 4,080 颗深空星图** | **动态落雪堆积与极寒窗霜玻璃** |
+| ![大彗星与深空星图](docs/previews/comet-deep-sky.png) | ![动态落雪与窗霜玻璃](docs/previews/winter-frost-snow.png) |
 
 ## 核心功能
 

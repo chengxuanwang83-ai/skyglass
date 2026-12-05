@@ -11,6 +11,8 @@ English | [简体中文](README.zh-CN.md)
 | ![Sunset Afterglow](docs/previews/sunset-afterglow.png) | ![Clear Night](docs/previews/clear-night.png) |
 | **Night Rain** | **Daytime Thunderstorm** |
 | ![Night Rain](docs/previews/night-rain.png) | ![Daytime Thunderstorm](docs/previews/day-storm.png) |
+| **Great Comet & Deep Sky** | **Dynamic Snow & Frosted Glass** |
+| ![Great Comet & Deep Sky](docs/previews/comet-deep-sky.png) | ![Dynamic Snow & Frosted Glass](docs/previews/winter-frost-snow.png) |
 
 ## Features
 
