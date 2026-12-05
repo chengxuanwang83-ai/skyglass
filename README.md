@@ -15,12 +15,12 @@ English | [简体中文](README.zh-CN.md)
 ## Features
 
 - **Real-Time Weather & Multi-Source Geocoding**: Fetches live weather, cloud cover, wind, visibility, and air quality via Open-Meteo with zero API keys required. Includes multi-provider reverse geocoding (`photon.komoot.io`, `api-bdc.net`, `api.bigdatacloud.net`) with offline nearby-city fallback.
-- **True Spherical Astronomy**: Computes solar trajectory, sunrise/sunset, continuous 29.53-day lunar phase, a compact 4,080-star BSC5 catalog (142 named bright stars + 3,938 Base64-packed stars to mag 5.8) with moonlight/cloud/PM2.5 limiting magnitude and City/Suburb/Dark Bortle presets, constellations, analytical Milky Way, 4 naked-eye planets (Venus, Mars, Jupiter, Saturn with rings), and interactive right-click pan & tilt camera projection (`5°–85°` pitch).
+- **True Spherical Astronomy**: Computes solar trajectory, sunrise/sunset, continuous 29.53-day lunar phase, a compact 4,080-star BSC5 catalog (142 named bright stars with trilingual `en`/`zh`/`ja` labels + 3,938 Base64-packed stars to mag 5.8) with moonlight/cloud/PM2.5 limiting magnitude, Auto/City/Suburb/Dark Bortle presets, sparse low-frequency star twinkling, constellations, analytical Milky Way, 4 naked-eye planets (Venus, Mars, Jupiter, Saturn with rings), and interactive right-click sky pan & tilt (`5°–85°` pitch) in both the control panel and Antigravity desktop.
 - **Live Space Weather, Satellites & Celestial Events**:
   - **Aurora**: Real-time NOAA SWPC Kp index and OVATION aurora oval data rendered as multi-layer silky drapery.
   - **Space Stations & Comets**: Live CelesTrak orbital propagation for ISS, Tiangong (CSS), and Hubble with 24h visible-pass prediction, plus MPC comet tracking with twin ion and curved dust tails and simulation presets.
-  - **Eclipses & Meteors**: Built-in 2026–2030 NASA solar and lunar eclipse catalog, active radiant-point showers, GMN flux, NASA JPL CNEOS fireballs, hover star/satellite/comet inspector, and one-click Celestial Time-Machine jump.
-- **Living Weather Glass & Eco Mode**: Measures live sky luminance for adaptive dark/light contrast (including night selection-bar contrast), adds optional composer top-edge snow caps, raindrop rim splashes, temperature/humidity frost/dew/warm rim textures, persistent glass opacity/blur sliders, and background-aware Eco FPS throttling.
+  - **Eclipses & Meteors**: Built-in 2026–2030 NASA solar and lunar eclipse catalog, active radiant-point showers, GMN flux, NASA JPL CNEOS fireballs, hover star/satellite/comet inspector in both the control panel and Antigravity desktop, and one-click Celestial Time-Machine jump.
+- **Living Weather Glass & Eco Mode**: Measures live sky luminance for adaptive dark/light contrast (including night selection-bar contrast), adds optional per-snowflake composer snow accumulation with interactive shedding, raindrop rim splashes, continuous temperature-driven window frost, humid edge condensation mist that clears on hover or typing, persistent glass opacity/blur sliders, and background-aware Eco FPS throttling.
 - **Trilingual UI**: Built-in English (`en`), Simplified Chinese (`zh`), and Japanese (`ja`) language switcher in the local control panel (`http://127.0.0.1:47890`).
 
 ## Quick Start
@@ -41,7 +41,7 @@ Open `http://127.0.0.1:47890` in your browser to use the interactive preview and
 | --- | --- | --- | --- | --- |
 | Browser Preview & Control Panel | `public/` | Windows / macOS / Linux | Local HTTP (`127.0.0.1:47890`) | Completely non-invasive; zero client edits |
 | Cherry Studio | [`adapters/cherry-studio/`](adapters/cherry-studio/README.md) | Windows / macOS / Linux | 1-line Custom CSS `@import` | Non-invasive; serves live animated SVG backdrop + HUD card |
-| Antigravity Desktop | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | Windows only | Optional local `resources/app.asar` patch | Python 3.9+ stdlib; SHA-256 verified full backup, 1-click uninstall, and in-app toggle back to native UI. Verified on Antigravity 2.36–2.37; official client updates require reapplying the patch |
+| Antigravity Desktop | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | Windows only | Optional local `resources/app.asar` patch | Python 3.9+ stdlib; SHA-256 verified full backup, 1-click uninstall, and in-app toggle back to native UI. Verified on Antigravity 2.36–2.38; official client updates require reapplying the patch |
 | Antigravity Autostart Bridge | [`adapters/antigravity-autostart/`](adapters/antigravity-autostart/README.md) | Windows (WMI) / Cross-platform | Optional MCP bridge plugin | Auto-starts `src/server.js` on launch with 120s delayed shutdown across restarts |
 
 ## Architecture
@@ -58,7 +58,7 @@ Open `http://127.0.0.1:47890` in your browser to use the interactive preview and
 
 - Binds strictly to `127.0.0.1:47890` (loopback only).
 - Zero telemetry, zero analytics, and zero external npm packages.
-- Only fetches public weather and astronomy endpoints (Open-Meteo, NOAA SWPC, GMN, NASA JPL CNEOS, Photon / BigDataCloud geocoding) and never inspects or transmits user credentials.
+- Only fetches public weather and astronomy endpoints (Open-Meteo, NOAA SWPC, GMN, NASA JPL CNEOS, CelesTrak, vanbuitenen / MPC, Photon / BigDataCloud geocoding) and never inspects or transmits user credentials.
 
 ## Disclaimer
 

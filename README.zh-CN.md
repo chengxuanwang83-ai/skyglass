@@ -15,12 +15,12 @@
 ## 核心功能
 
 - **免 Key 实时气象与多源逆地理定位**：通过 Open-Meteo 实时获取气温、云量云型、风速、能见度与空气质量；自动定位采用 `photon.komoot.io`、`api-bdc.net` 与 `api.bigdatacloud.net` 三源并发竞速，并带有本地缓存与常见城市近邻兜底。
-- **真实球面天文与深空星图**：按城市经纬度实时计算太阳仰角、日出日落时间、29.53 天连续月相与球面月位，内置 4,080 颗 BSC5 真实恒星（142 颗命名亮星与 3,938 颗 Base64 紧凑编码暗星，极限 5.8 等），支持月光、云量、PM2.5 与 城市 / 郊区 / 暗夜 光污染档位动态调暗星等，以及右键拖动旋转朝向与调节 `5°–85°` 俯仰角。
+- **真实球面天文与深空星图**：按城市经纬度实时计算太阳仰角、日出日落时间、29.53 天连续月相与球面月位，内置 4,080 颗 BSC5 真实恒星（142 颗命名亮星与 3,938 颗 Base64 紧凑编码暗星，极限 5.8 等，亮星支持中英日三语标注），支持低频星光闪烁、月光/云量/PM2.5 消光与 自动 / 城市 / 郊区 / 暗夜 光污染档位动态调暗星等，并在控制面板与 Antigravity 桌面端均支持右键拖动旋转朝向与调节 `5°–85°` 俯仰角。
 - **实时空间天气、空间站与彗星天象**：
   - **极光**：接入 NOAA SWPC 实时地磁 Kp 指数与 OVATION 极光卵格点数据，呈现多层丝绸状极光帷幕。
   - **空间站与彗星**：接入 CelesTrak 国际空间站 ISS、天宫 CSS 与哈勃轨道根数并预报 24 小时下次过境，同步 MPC 彗星双尾追踪并提供空间站与大彗星模拟预设。
-  - **日月食、流星与交互时光机**：内置 2026–2030 年 NASA 日食与月食目录，支持辐射点流星群、GMN 流量与 NASA 火流星、鼠标悬停认星牌，以及点击天象文字一键跳转时光机预览。
-- **活体气象玻璃与节能模式**：实时采样天光亮度切换高对比深浅玻璃（含 Antigravity 夜间选区悬浮条清晰度修复），支持下雪顶边积雪与交互抖落、雨滴边框飞溅、温湿度霜冻/冷凝/暖阳边缘质感、玻璃通透度/模糊滑块及节能降帧模式。
+  - **日月食、流星与交互时光机**：内置 2026–2030 年 NASA 日食与月食目录，支持辐射点流星群、GMN 流量与 NASA 火流星、控制面板与 Antigravity 桌面端鼠标悬停认星牌，以及点击天象文字一键跳转时光机预览。
+- **活体气象玻璃与节能模式**：实时采样天光亮度切换高对比深浅玻璃（含 Antigravity 夜间选区悬浮条清晰度修复），支持随温度连续变化的窗霜、潮湿边缘水汽与悬停/打字擦雾效果、落雪堆积与交互抖落、雨滴边框飞溅、玻璃通透度/模糊滑块及节能降帧模式。
 - **中英日三语切换**：控制面板支持 中文 / English / 日本語 一键切换并持久化保存。
 
 ## 快速开始
@@ -41,7 +41,7 @@ npm start
 | --- | --- | --- | --- | --- |
 | 浏览器预览与控制面板 | `public/` | Windows / macOS / Linux | 本地 HTTP（`127.0.0.1:47890`） | 完全无侵入，不修改任何客户端 |
 | Cherry Studio | [`adapters/cherry-studio/`](adapters/cherry-studio/README.md) | Windows / macOS / Linux | 一行自定义 CSS `@import` | 无侵入式接入，实时提供动态 SVG 天空背景与悬浮状态卡 |
-| Antigravity 桌面端 | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | 仅限 Windows | 可选本地 `resources/app.asar` 补丁 | 仅用 Python 3.9+ 标准库；安装前完整备份并做 SHA-256 校验，支持一键还原，右上角按钮可随时切换回原版界面。已在 Antigravity 2.36–2.37 验证；客户端官方更新后需重新应用补丁 |
+| Antigravity 桌面端 | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | 仅限 Windows | 可选本地 `resources/app.asar` 补丁 | 仅用 Python 3.9+ 标准库；安装前完整备份并做 SHA-256 校验，支持一键还原，右上角按钮可随时切换回原版界面。已在 Antigravity 2.36–2.38 验证；客户端官方更新后需重新应用补丁 |
 | Antigravity 自动启停桥接 | [`adapters/antigravity-autostart/`](adapters/antigravity-autostart/README.md) | Windows（WMI）/ 跨平台 | 可选 MCP 插件 | 随 Antigravity 启动自动拉起本地引擎，退出后延时 120 秒关闭以免重打补丁中断 |
 
 ## 架构概览
@@ -58,7 +58,7 @@ npm start
 
 - 服务端严格绑定于 `127.0.0.1:47890` 本机回环地址，不对外网暴露端口。
 - 无任何统计埋点、无遥测上报、无第三方 npm 依赖。
-- 仅请求公开的气象天文与地理接口（Open-Meteo、NOAA SWPC、GMN、NASA JPL CNEOS、Photon / BigDataCloud），不会读取或传输任何应用凭据或对话内容。
+- 仅请求公开的气象天文与地理接口（Open-Meteo、NOAA SWPC、GMN、NASA JPL CNEOS、CelesTrak、vanbuitenen / MPC、Photon / BigDataCloud），不会读取或传输任何应用凭据或对话内容。
 
 ## 免责声明
 
