@@ -224,6 +224,37 @@
     .search-item:hover {
       background: rgba(255, 255, 255, 0.16);
     }
+    .sky-tooltip {
+      position: fixed;
+      z-index: 45;
+      pointer-events: none;
+      padding: 6px 10px;
+      border-radius: 10px;
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: nowrap;
+      display: none;
+    }
+    .cam-hud {
+      position: fixed;
+      left: 50%;
+      bottom: 88px;
+      transform: translateX(-50%);
+      z-index: 35;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 240ms ease;
+    }
+    .cam-hud.visible { opacity: 1; }
+    .clickable-event {
+      cursor: pointer;
+      text-decoration: underline dotted rgba(186, 230, 253, 0.45);
+      text-underline-offset: 2px;
+    }
+    .clickable-event:hover { color: #e0f2fe !important; }
     .hidden { display: none !important; }
   </style>
 </head>
@@ -250,6 +281,7 @@
             <span id="lang-group-label" data-i18n="langLabel">语言</span>
             <div id="lang-seg" class="seg" aria-label="Language"></div>
             <button id="copy-cherry-btn" class="btn" type="button" style="border: 1px solid rgba(56,189,248,0.45); color: #bae6fd;" data-i18n="copyCherryBtn">复制 Cherry Studio 样式</button>
+            <button id="adv-toggle-btn" class="btn" type="button" style="border: 1px solid rgba(56,189,248,0.35); color: #bae6fd;" data-i18n="advOpenBtn">高级参数</button>
             <button id="collapse-btn" class="btn" type="button" style="border: 1px solid rgba(255,255,255,0.18);" data-i18n="collapseBtn">收起</button>
           </div>
         </div>
@@ -265,6 +297,7 @@
             <output aria-live="polite"></output>
           </div>
         </div>
+        <div id="advanced-panel" style="display: flex; flex-direction: column; gap: 8px;">
         <div id="sim-row" class="control-row">
           <div class="group">
             <span data-i18n="monthLabel">月份</span>
@@ -317,8 +350,29 @@
             <span id="kp-readout" class="mono" style="width: 34px;">2.0</span>
             <button id="constellation-btn" class="btn" type="button" style="border: 1px solid rgba(255,255,255,0.2);" data-i18n="constellationBtn">星座连线</button>
             <button id="compass-btn" class="btn" type="button" style="border: 1px solid rgba(56,189,248,0.45); color: #bae6fd;" data-i18n="compassBtn">读取罗盘</button>
+            <button id="reset-view-btn" class="btn" type="button" style="border: 1px solid rgba(255,255,255,0.2);" data-i18n="resetViewBtn">回正视角</button>
             <span id="compass-status" style="color: var(--sg-muted);"></span>
           </div>
+        </div>
+
+        <div id="glass-row" class="control-row">
+          <div class="group">
+            <span data-i18n="bortleLabel">光污染</span>
+            <div id="bortle-seg" class="seg"></div>
+            <button id="glass-fx-btn" class="btn active" type="button" style="border: 1px solid rgba(255,255,255,0.2);" data-i18n="glassFxBtn">活体玻璃</button>
+            <button id="eco-btn" class="btn" type="button" style="border: 1px solid rgba(255,255,255,0.2);" data-i18n="ecoBtn">节能</button>
+          </div>
+
+          <div class="group">
+            <span data-i18n="glassOpacityLabel">通透</span>
+            <input id="glass-opacity-slider" type="range" min="55" max="140" step="5" style="width: 82px;" />
+            <span id="glass-opacity-readout" class="mono" style="width: 40px;">100%</span>
+            <span data-i18n="glassBlurLabel">模糊</span>
+            <input id="glass-blur-slider" type="range" min="6" max="32" step="2" style="width: 82px;" />
+            <span id="glass-blur-readout" class="mono" style="width: 38px;">18px</span>
+            <span data-i18n="dragHint" style="color: var(--sg-muted); font-size: 11px;">右键拖动天空可调视角 · 点击下方天象可跳转预览</span>
+          </div>
+        </div>
         </div>
       </div>
 
@@ -344,10 +398,10 @@
               <div id="card-moon-info" class="mono" style="color: var(--sg-muted); margin-top: 3px;">
                 月龄 23.4天 · 亏凸月
               </div>
-              <div id="card-eclipse-info" class="mono" style="color: var(--sg-muted); margin-top: 3px; font-size: 11px;">
+              <div id="card-eclipse-info" class="mono clickable-event" style="color: var(--sg-muted); margin-top: 3px; font-size: 11px;">
                 地磁 Kp 2.0 · 正在推算本地食象
               </div>
-              <div id="card-meteor-info" class="mono" style="color: var(--sg-muted); margin-top: 3px; font-size: 11px;">
+              <div id="card-meteor-info" class="mono clickable-event" style="color: var(--sg-muted); margin-top: 3px; font-size: 11px;">
                 正在同步 GMN 流星流量与 NASA 火流星
               </div>
             </div>
@@ -367,6 +421,7 @@
               <div class="quota-track">
                 <div id="kp-fill" class="quota-fill" style="width: 22%; background: #38bdf8;"></div>
               </div>
+              <div id="card-sat-comet-info" class="mono" style="color: var(--sg-muted); margin-top: 5px; font-size: 11px; display: none;"></div>
             </div>
           </div>
         </aside>
@@ -409,13 +464,15 @@
             </div>
           </div>
 
-          <div class="input-bar sg-glass">
+          <div id="composer-bar" class="input-bar sg-glass">
             <span style="color: var(--sg-muted);" data-i18n="inputPlaceholderDemo">输入消息，窗口玻璃会自动随天空明暗调整透明度...</span>
             <span style="background: #38bdf8; color: #091322; font-weight: 600; padding: 5px 14px; border-radius: 10px; font-size: 12px;" data-i18n="sendBtnDemo">发送</span>
           </div>
         </main>
       </div>
     </div>
+    <div id="sky-tooltip" class="sky-tooltip sg-glass-strong"></div>
+    <div id="cam-hud" class="cam-hud sg-pill mono"></div>
   </div>
 
   <script type="module">
@@ -429,6 +486,7 @@
       t,
       getPresetCities,
       getWeatherOptions,
+      getBortleOptions,
       getEffectOptions,
       getHeadingOptions,
       getThreads,
@@ -462,9 +520,19 @@
       lon: 116.4074,
       tzOffsetMinutes: 480,
       headingDeg: 180,
+      pitchDeg: 32,
+      bortle: 'auto',
+      population: 21800000,
+      advancedOpen: (() => { try { return localStorage.getItem('skyglass.advOpen') === '1'; } catch { return false; } })(),
+      glassWeatherFx: true,
+      glassOpacity: 100,
+      glassBlur: 18,
+      ecoMode: false,
       showConstellations: false,
       simMonth: now.getMonth() + 1,
       simHour: now.getHours() + now.getMinutes() / 60,
+      simDay: null,
+      simExactIso: null,
       simLunarAge: 14.5,
       simCloud: 15,
       simPrecip: 0,
@@ -477,6 +545,11 @@
       threadIdx: 0,
       liveAurora: { kp: 2.0, probability: 0, stormLabel: '平静', source: 'loading' },
       liveMeteors: null,
+      liveSatellites: null,
+      liveComets: null,
+      snowShedUntil: 0,
+      lastEclipseTarget: null,
+      lastMeteorTarget: null,
       liveWeather: {
         category: 'clear',
         label: '晴朗',
@@ -517,17 +590,37 @@
       if (state.mode === 'live') {
         return new Date();
       }
+      if (state.simExactIso) {
+        const parsed = new Date(state.simExactIso);
+        if (!Number.isNaN(parsed.getTime())) return parsed;
+      }
       const year = new Date().getFullYear();
-      const day = state.effectOverride === 'meteor_shower' ? 14 : 21;
+      const day = Number.isFinite(Number(state.simDay))
+        ? Number(state.simDay)
+        : state.effectOverride === 'meteor_shower'
+          ? 14
+          : 21;
       const hh = Math.floor(state.simHour);
       const mm = Math.round((state.simHour - hh) * 60);
       const utcMs = Date.UTC(year, state.simMonth - 1, day, hh, mm, 0) - state.tzOffsetMinutes * 60000;
       return new Date(utcMs);
     }
 
+    function syncSplashTargetRects() {
+      const ib = document.getElementById('composer-bar');
+      if (ib) {
+        const r = ib.getBoundingClientRect();
+        engine.setSplashTargets(r.width > 0 ? [{ left: r.left, right: r.right, top: r.top, bottom: r.bottom }] : []);
+      }
+    }
+
     function updateScene() {
       const lang = state.lang;
       const date = getActiveDate();
+      const activePm = state.effectOverride === 'dust' ? 180 : Number(state.liveWeather.pm25 ?? 25);
+      const activeCloud = state.mode === 'live' && state.weatherOverride === 'live'
+        ? Number(state.liveWeather.cloudCover ?? 15)
+        : Number(state.simCloud ?? 15);
       const astro = computeAstronomy({
         date,
         lat: state.lat,
@@ -535,6 +628,12 @@
         tzOffsetMinutes: state.tzOffsetMinutes,
         overrideLunarAge: state.mode === 'sim' ? state.simLunarAge : null,
         headingDeg: state.headingDeg,
+        pitchDeg: state.pitchDeg,
+        bortle: state.bortle,
+        population: state.population,
+        pm25: activePm,
+        cloudCover: activeCloud,
+        includeDeepStars: true,
         showConstellations: state.showConstellations,
         lang
       });
@@ -589,18 +688,51 @@
               windSpeed: state.simWind,
               windDirection: state.simWindDir,
               simKp: state.simKp,
-              temperature: state.effectOverride === 'frost' ? -4 : state.liveWeather.temperature,
-              humidity: state.effectOverride === 'frost' ? 85 : state.liveWeather.humidity,
+              temperature: state.effectOverride === 'frost' ? -12 : state.liveWeather.temperature,
+              humidity: state.effectOverride === 'frost' ? 88 : state.liveWeather.humidity,
               effectOverride: state.effectOverride
             };
 
-      engine.setState({ astronomy: astro, weatherCategory, weather: activeWeather, aurora: state.liveAurora });
+      engine.setState({
+        astronomy: astro,
+        weatherCategory,
+        weather: activeWeather,
+        aurora: state.liveAurora,
+        satellites: state.liveSatellites,
+        comets: state.liveComets,
+        glassWeatherFx: state.glassWeatherFx,
+        ecoMode: state.ecoMode
+      });
+      syncSplashTargetRects();
 
-      // Adaptive glass luminance + sub-zero frost rim
+      // Adaptive glass luminance + continuous Living Weather Glass FX
       const bright = engine.getLuminance() > 0.52;
+      const atmSnap = engine.getAtmosphere();
+      const rootStyle = document.documentElement.style;
+      rootStyle.setProperty('--sg-glass-alpha-scale', (state.glassOpacity / 100).toFixed(2));
+      rootStyle.setProperty('--sg-glass-blur-px', `${Math.round(state.glassBlur)}px`);
+      rootStyle.setProperty('--sg-snow-depth', Date.now() < state.snowShedUntil ? '0.25' : '0.9');
+
+      const fxOn = Boolean(state.glassWeatherFx);
+      const hasSnowFx = fxOn && (weatherCategory === 'snow' || weatherCategory === 'sleet' || Number(activeWeather.snowfall ?? 0) > 0.05);
+      const activeTemp = Number(activeWeather.temperature ?? 14);
+      const frostStrength = fxOn ? Number(atmSnap.deepFreezeIntensity ?? 0) : 0;
+      const mistStrength = fxOn ? Number(atmSnap.mistIntensity ?? 0) : 0;
+      rootStyle.setProperty('--sg-frost-strength', frostStrength.toFixed(2));
+      rootStyle.setProperty('--sg-mist-strength', mistStrength.toFixed(2));
       document.body.classList.toggle('skyglass-theme-bright', bright);
       document.body.classList.toggle('skyglass-theme-dark', !bright);
-      document.body.classList.toggle('skyglass-frost', engine.getAtmosphere().frostIntensity > 0.1);
+      document.body.classList.toggle('skyglass-weather-fx', fxOn);
+      document.body.classList.toggle('skyglass-frost', fxOn && atmSnap.frostIntensity > 0.1);
+      document.body.classList.toggle('skyglass-deep-freeze', fxOn && frostStrength > 0.05);
+      document.body.classList.toggle('skyglass-snow', hasSnowFx);
+      document.body.classList.toggle('skyglass-dew', fxOn && mistStrength > 0.08 && !hasSnowFx);
+      document.body.classList.toggle('skyglass-warm', fxOn && astro.sunElevDeg > 6 && activeTemp >= 24);
+
+      document.getElementById('glass-opacity-slider').value = Math.round(state.glassOpacity);
+      document.getElementById('glass-opacity-readout').textContent = `${Math.round(state.glassOpacity)}%`;
+      document.getElementById('glass-blur-slider').value = Math.round(state.glassBlur);
+      document.getElementById('glass-blur-readout').textContent = `${Math.round(state.glassBlur)}px`;
 
       // Update UI readouts
       document.getElementById('month-slider').value = state.simMonth;
@@ -668,7 +800,11 @@
         `${t('moonLine', { age: astro.lunarAge.toFixed(1), phase: astro.moonPhaseLabel, illum: illumPct }, lang)}${showerNote}${aqiNote}`;
 
       const atmNow = engine.getAtmosphere();
+      state.lastEclipseTarget = astro.eclipse?.nextVisible || null;
+      state.lastMeteorTarget = astro.meteorShower?.nextMajor || null;
+
       const eclEl = document.getElementById('card-eclipse-info');
+      eclEl.title = state.lastEclipseTarget?.peakIso ? t('timeMachineTip', null, lang) : '';
       if (state.effectOverride === 'solar_eclipse') {
         eclEl.textContent = t('simSolarEclipse', { kp: shownKp.toFixed(1) }, lang);
       } else if (state.effectOverride === 'lunar_eclipse') {
@@ -693,6 +829,7 @@
       }
 
       const mEl = document.getElementById('card-meteor-info');
+      mEl.title = state.lastMeteorTarget ? t('timeMachineTip', null, lang) : '';
       const gmnShowers = state.liveMeteors?.gmn?.activeShowers || [];
       const fb = state.liveMeteors?.latestFireball;
       const fbNote = fb?.dateText ? t('fireballSuffix', { date: fb.dateText.slice(5) }, lang) : '';
@@ -748,6 +885,23 @@
       kpFill.style.width = `${Math.max(8, Math.min(100, (shownKp / 9) * 100))}%`;
       kpFill.style.backgroundColor = shownKp >= 6.6 ? '#f59e0b' : shownKp >= 4.6 ? '#a78bfa' : shownKp >= 3.5 ? '#34d399' : '#38bdf8';
 
+      const satCometEl = document.getElementById('card-sat-comet-info');
+      const satCometParts = [];
+      const np = state.liveSatellites?.nextPass;
+      if (np && np.name) {
+        satCometParts.push(t('nextPassLine', { name: np.name, time: np.peakTimeText || '--:--', alt: np.maxAltDeg }, lang));
+      }
+      const cm = state.liveComets?.brightest;
+      if (cm && cm.name) {
+        satCometParts.push(t('cometActiveLine', { name: cm.name, mag: Number(cm.mag).toFixed(1) }, lang));
+      }
+      if (satCometParts.length) {
+        satCometEl.textContent = satCometParts.join(' · ');
+        satCometEl.style.display = 'block';
+      } else {
+        satCometEl.style.display = 'none';
+      }
+
       const skyDot = document.getElementById('sky-dot');
       skyDot.classList.remove('sg-dot-pulse');
       if (astro.sunElevDeg > 6) {
@@ -774,6 +928,13 @@
         lat: state.lat,
         lon: state.lon,
         headingDeg: Math.round(state.headingDeg),
+        pitchDeg: Math.round(state.pitchDeg),
+        bortle: state.bortle,
+        population: Math.max(0, Math.round(Number(state.population) || 0)),
+        glassWeatherFx: Boolean(state.glassWeatherFx),
+        glassOpacity: Math.round(state.glassOpacity),
+        glassBlur: Math.round(state.glassBlur),
+        ecoMode: Boolean(state.ecoMode),
         showConstellations: Boolean(state.showConstellations),
         showQuota: Boolean(state.showQuota),
         lang: state.lang
@@ -808,6 +969,27 @@
           if (Number.isFinite(Number(data.config.headingDeg))) {
             state.headingDeg = Number(data.config.headingDeg);
           }
+          if (Number.isFinite(Number(data.config.pitchDeg))) {
+            state.pitchDeg = Number(data.config.pitchDeg);
+          }
+          if (typeof data.config.bortle === 'string') {
+            state.bortle = data.config.bortle;
+          }
+          if (Number.isFinite(Number(data.config.population))) {
+            state.population = Number(data.config.population);
+          }
+          if (typeof data.config.glassWeatherFx === 'boolean') {
+            state.glassWeatherFx = data.config.glassWeatherFx;
+          }
+          if (Number.isFinite(Number(data.config.glassOpacity))) {
+            state.glassOpacity = Number(data.config.glassOpacity);
+          }
+          if (Number.isFinite(Number(data.config.glassBlur))) {
+            state.glassBlur = Number(data.config.glassBlur);
+          }
+          if (typeof data.config.ecoMode === 'boolean') {
+            state.ecoMode = data.config.ecoMode;
+          }
           if (typeof data.config.showConstellations === 'boolean') {
             state.showConstellations = data.config.showConstellations;
           }
@@ -829,7 +1011,7 @@
     async function refreshLiveState() {
       try {
         const res = await fetch(
-          `/api/state?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&city=${encodeURIComponent(state.city)}&lang=${encodeURIComponent(state.lang)}`
+          `/api/state?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&city=${encodeURIComponent(state.city)}&heading=${Math.round(state.headingDeg)}&pitch=${Math.round(state.pitchDeg)}&bortle=${encodeURIComponent(state.bortle)}&pop=${Math.round(state.population || 0)}&lang=${encodeURIComponent(state.lang)}`
         );
         if (!res.ok) return;
         const data = await res.json();
@@ -844,6 +1026,12 @@
         }
         if (data.meteors) {
           state.liveMeteors = data.meteors;
+        }
+        if (data.satellites) {
+          state.liveSatellites = data.satellites;
+        }
+        if (data.comets) {
+          state.liveComets = data.comets;
         }
         updateScene();
       } catch {
@@ -889,6 +1077,12 @@
         (i) => i.id === state.mode,
         (i) => {
           state.mode = i.id;
+          state.simExactIso = null;
+          state.simDay = null;
+          if (i.id === 'sim') {
+            state.advancedOpen = true;
+            try { localStorage.setItem('skyglass.advOpen', '1'); } catch {}
+          }
           renderControls();
           updateScene();
         }
@@ -903,6 +1097,7 @@
           state.lat = c.lat;
           state.lon = c.lon;
           state.tzOffsetMinutes = c.tz;
+          state.population = Number(c.pop) || 0;
           renderControls();
           syncConfigToServer();
           refreshLiveState();
@@ -940,6 +1135,8 @@
         (e) => e.id === state.effectOverride,
         (e) => {
           state.effectOverride = e.id;
+          state.simExactIso = null;
+          state.simDay = null;
           if (e.id === '') {
             state.mode = 'live';
             state.weatherOverride = 'live';
@@ -965,6 +1162,10 @@
               state.simMonth = 12; state.simHour = 23.0; state.simLunarAge = 14.8; state.weatherOverride = 'clear'; state.simCloud = 10; state.simPrecip = 0; state.headingDeg = 180;
             } else if (e.id === 'meteor_shower') {
               state.simMonth = 12; state.simHour = 23.0; state.simLunarAge = 2.0; state.weatherOverride = 'clear'; state.simCloud = 8; state.simPrecip = 0; state.headingDeg = 120;
+            } else if (e.id === 'space_station') {
+              state.simMonth = 12; state.simHour = 22.0; state.simLunarAge = 2.0; state.bortle = 'dark'; state.weatherOverride = 'clear'; state.simCloud = 8; state.simPrecip = 0;
+            } else if (e.id === 'comet') {
+              state.simMonth = 12; state.simHour = 22.5; state.simLunarAge = 1.5; state.bortle = 'dark'; state.weatherOverride = 'clear'; state.simCloud = 8; state.simPrecip = 0;
             }
           }
           renderControls();
@@ -984,8 +1185,29 @@
         }
       );
 
+      renderButtons(
+        'bortle-seg',
+        getBortleOptions(lang),
+        (b) => b.id === state.bortle,
+        (b) => {
+          state.bortle = b.id;
+          renderControls();
+          updateScene();
+          syncConfigToServer();
+        }
+      );
+
       const constBtn = document.getElementById('constellation-btn');
       constBtn.className = state.showConstellations ? 'btn active' : 'btn';
+      document.getElementById('glass-fx-btn').className = state.glassWeatherFx ? 'btn active' : 'btn';
+      document.getElementById('eco-btn').className = state.ecoMode ? 'btn active' : 'btn';
+      const advBtn = document.getElementById('adv-toggle-btn');
+      const advPanel = document.getElementById('advanced-panel');
+      if (advPanel) advPanel.classList.toggle('hidden', !state.advancedOpen);
+      if (advBtn) {
+        advBtn.textContent = t(state.advancedOpen ? 'advCloseBtn' : 'advOpenBtn', null, lang);
+        advBtn.className = state.advancedOpen ? 'btn active' : 'btn';
+      }
 
       const tBox = document.getElementById('thread-list');
       tBox.innerHTML = '';
@@ -1026,6 +1248,7 @@
             state.city = item.name;
             state.lat = item.lat;
             state.lon = item.lon;
+            state.population = Number(item.population) || 0;
             box.style.display = 'none';
             renderControls();
             syncConfigToServer();
@@ -1058,11 +1281,15 @@
     }
 
     document.getElementById('month-slider').addEventListener('input', (e) => {
+      state.simExactIso = null;
+      state.simDay = null;
       enterSim();
       state.simMonth = Number(e.target.value);
       updateScene();
     });
     document.getElementById('time-slider').addEventListener('input', (e) => {
+      state.simExactIso = null;
+      state.simDay = null;
       enterSim();
       state.simHour = Number(e.target.value);
       updateScene();
@@ -1106,6 +1333,191 @@
       renderControls();
       updateScene();
       syncConfigToServer();
+    });
+
+    let camHudTimer = null;
+    function showCameraHud() {
+      const hud = document.getElementById('cam-hud');
+      hud.textContent = t('pitchHud', {
+        dir: getHeadingLabel(state.headingDeg, state.lang),
+        deg: Math.round(state.headingDeg),
+        pitch: Math.round(state.pitchDeg)
+      }, state.lang);
+      hud.classList.add('visible');
+      clearTimeout(camHudTimer);
+      camHudTimer = setTimeout(() => hud.classList.remove('visible'), 1600);
+    }
+
+    document.getElementById('reset-view-btn').addEventListener('click', () => {
+      state.headingDeg = 180;
+      state.pitchDeg = 32;
+      renderControls();
+      updateScene();
+      showCameraHud();
+      syncConfigToServer();
+    });
+
+    document.getElementById('glass-fx-btn').addEventListener('click', () => {
+      state.glassWeatherFx = !state.glassWeatherFx;
+      renderControls();
+      updateScene();
+      syncConfigToServer();
+    });
+
+    document.getElementById('eco-btn').addEventListener('click', () => {
+      state.ecoMode = !state.ecoMode;
+      renderControls();
+      updateScene();
+      syncConfigToServer();
+    });
+
+    document.getElementById('glass-opacity-slider').addEventListener('input', (e) => {
+      state.glassOpacity = Number(e.target.value);
+      updateScene();
+      scheduleConfigSync();
+    });
+
+    document.getElementById('glass-blur-slider').addEventListener('input', (e) => {
+      state.glassBlur = Number(e.target.value);
+      updateScene();
+      scheduleConfigSync();
+    });
+
+    const composerBar = document.getElementById('composer-bar');
+    if (composerBar) {
+      let mistClearTimer = 0;
+      const shedSnow = () => {
+        if (typeof engine.shedSnow === 'function') engine.shedSnow(0.45);
+        state.snowShedUntil = Date.now() + 2500;
+        document.documentElement.style.setProperty('--sg-snow-depth', '0.25');
+        document.documentElement.style.setProperty('--sg-mist-clear', '0.22');
+        clearTimeout(mistClearTimer);
+        mistClearTimer = setTimeout(() => document.documentElement.style.setProperty('--sg-mist-clear', '1'), 3800);
+        setTimeout(() => {
+          if (Date.now() >= state.snowShedUntil) {
+            document.documentElement.style.setProperty('--sg-snow-depth', '0.9');
+          }
+        }, 2550);
+      };
+      composerBar.addEventListener('mouseenter', shedSnow);
+      composerBar.addEventListener('click', shedSnow);
+    }
+
+    window.addEventListener('resize', syncSplashTargetRects);
+
+    // Right-click drag sky camera + hover object inspector
+    const stageEl = document.querySelector('.stage');
+    const tooltipEl = document.getElementById('sky-tooltip');
+    let skyDrag = null;
+    let suppressContextMenu = false;
+
+    stageEl.addEventListener('mousedown', (e) => {
+      if (e.button !== 2) return;
+      skyDrag = {
+        startX: e.clientX,
+        startY: e.clientY,
+        startHeading: state.headingDeg,
+        startPitch: state.pitchDeg,
+        moved: false
+      };
+      tooltipEl.style.display = 'none';
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (skyDrag) {
+        const dx = e.clientX - skyDrag.startX;
+        const dy = e.clientY - skyDrag.startY;
+        if (Math.hypot(dx, dy) > 5) {
+          skyDrag.moved = true;
+        }
+        state.headingDeg = ((skyDrag.startHeading - dx * 0.25) % 360 + 360) % 360;
+        state.pitchDeg = Math.max(5, Math.min(85, skyDrag.startPitch + dy * 0.18));
+        updateScene();
+        showCameraHud();
+        return;
+      }
+
+      if (e.target && e.target.closest && e.target.closest('#control-bar, .sidebar, .top-bar, #composer-bar')) {
+        tooltipEl.style.display = 'none';
+        return;
+      }
+      const rect = stageEl.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+      const hit = engine.hitTestSky(nx, ny);
+      if (!hit) {
+        tooltipEl.style.display = 'none';
+        return;
+      }
+      const kindMap = { star: 'starKind', planet: 'planetKind', sat: 'satKind', comet: 'cometKind' };
+      const kindLabel = t(kindMap[hit.kind] || 'starKind', null, state.lang);
+      const subText = hit.subtitle ? ` · ${hit.subtitle}` : '';
+      const magText = Number.isFinite(Number(hit.mag)) ? ` · ${Number(hit.mag).toFixed(1)}${t('magUnit', null, state.lang)}` : '';
+      tooltipEl.textContent = `${kindLabel} ${hit.name}${subText}${magText} · ${hit.alt}°`;
+      tooltipEl.style.left = `${Math.min(window.innerWidth - 220, e.clientX + 14)}px`;
+      tooltipEl.style.top = `${Math.max(12, e.clientY - 28)}px`;
+      tooltipEl.style.display = 'block';
+    });
+
+    window.addEventListener('mouseup', (e) => {
+      if (!skyDrag) return;
+      const didMove = skyDrag.moved;
+      skyDrag = null;
+      if (didMove) {
+        suppressContextMenu = true;
+        renderControls();
+        scheduleConfigSync();
+        refreshLiveState();
+      }
+    });
+
+    stageEl.addEventListener('contextmenu', (e) => {
+      if (suppressContextMenu) {
+        e.preventDefault();
+        suppressContextMenu = false;
+      }
+    });
+
+    // Celestial Time-Machine jump
+    document.getElementById('card-eclipse-info').addEventListener('click', () => {
+      const target = state.lastEclipseTarget;
+      if (!target?.peakIso) return;
+      const dt = new Date(target.peakIso);
+      if (Number.isNaN(dt.getTime())) return;
+      const localDt = new Date(dt.getTime() + state.tzOffsetMinutes * 60000);
+      state.mode = 'sim';
+      state.effectOverride = '';
+      state.weatherOverride = 'clear';
+      state.simCloud = 10;
+      state.simPrecip = 0;
+      state.simExactIso = target.peakIso;
+      state.simMonth = localDt.getUTCMonth() + 1;
+      state.simDay = localDt.getUTCDate();
+      state.simHour = Number((localDt.getUTCHours() + localDt.getUTCMinutes() / 60).toFixed(2));
+      if (target.kind === 'lunar') state.simLunarAge = 14.8;
+      renderControls();
+      updateScene();
+    });
+
+    document.getElementById('card-meteor-info').addEventListener('click', () => {
+      const target = state.lastMeteorTarget;
+      if (!target || !Number.isFinite(Number(target.daysAway))) return;
+      const jumpMs = Date.now() + Number(target.daysAway) * 86400000;
+      const localDt = new Date(jumpMs + state.tzOffsetMinutes * 60000);
+      state.mode = 'sim';
+      state.effectOverride = '';
+      state.weatherOverride = 'clear';
+      state.simCloud = 8;
+      state.simPrecip = 0;
+      state.simLunarAge = 1.5;
+      state.bortle = 'dark';
+      state.simExactIso = null;
+      state.simMonth = localDt.getUTCMonth() + 1;
+      state.simDay = localDt.getUTCDate();
+      state.simHour = 23.0;
+      renderControls();
+      updateScene();
     });
 
     document.getElementById('compass-btn').addEventListener('click', async () => {
@@ -1245,6 +1657,12 @@
       setTimeout(() => {
         btn.textContent = t('copyCherryBtn', null, state.lang);
       }, 2000);
+    });
+
+    document.getElementById('adv-toggle-btn').addEventListener('click', () => {
+      state.advancedOpen = !state.advancedOpen;
+      try { localStorage.setItem('skyglass.advOpen', state.advancedOpen ? '1' : '0'); } catch {}
+      renderControls();
     });
 
     document.getElementById('collapse-btn').addEventListener('click', () => {

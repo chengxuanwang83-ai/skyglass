@@ -412,6 +412,7 @@ export async function searchCity(query, lang = 'zh') {
     admin1: item.admin1 || '',
     lat: item.latitude,
     lon: item.longitude,
+    population: Number(item.population) || 0,
     timezone: item.timezone || ''
   }));
 }

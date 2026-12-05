@@ -313,22 +313,177 @@ const CONSTELLATION_LINES = [
   ['cru_mimosa', 'cru_imai']
 ];
 
-function buildFieldStars(count) {
-  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-  const out = [];
-  for (let i = 0; i < count; i++) {
-    const z = 1 - ((i + 0.5) / count) * 2;
-    const decDeg = Math.asin(Math.max(-0.999, Math.min(0.999, z))) * RAD_TO_DEG;
-    const raHours = (((i * goldenAngle * RAD_TO_DEG) % 360 + 360) % 360) / 15;
-    const hash = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
-    const mag = 3.55 + hash * 1.35;
-    const bv = -0.15 + ((hash * 7.3) % 1) * 1.45;
-    out.push([`f_${i}`, raHours, decDeg, mag, bv, null]);
+const CONSTELLATION_NAME_I18N = {
+  umi: { zh: '小熊座', en: 'Ursa Minor', ja: 'こぐま座' },
+  uma: { zh: '大熊座', en: 'Ursa Major', ja: 'おおぐま座' },
+  cas: { zh: '仙后座', en: 'Cassiopeia', ja: 'カシオペヤ座' },
+  dra: { zh: '天龙座', en: 'Draco', ja: 'りゅう座' },
+  cep: { zh: '仙王座', en: 'Cepheus', ja: 'ケフェウス座' },
+  ori: { zh: '猎户座', en: 'Orion', ja: 'オリオン座' },
+  cma: { zh: '大犬座', en: 'Canis Major', ja: 'おおいぬ座' },
+  cmi: { zh: '小犬座', en: 'Canis Minor', ja: 'こいぬ座' },
+  tau: { zh: '金牛座', en: 'Taurus', ja: 'おうし座' },
+  gem: { zh: '双子座', en: 'Gemini', ja: 'ふたご座' },
+  aur: { zh: '御夫座', en: 'Auriga', ja: 'ぎょしゃ座' },
+  per: { zh: '英仙座', en: 'Perseus', ja: 'ペルセウス座' },
+  leo: { zh: '狮子座', en: 'Leo', ja: 'しし座' },
+  boo: { zh: '牧夫座', en: 'Bootes', ja: 'うしかい座' },
+  vir: { zh: '室女座', en: 'Virgo', ja: 'おとめ座' },
+  lyr: { zh: '天琴座', en: 'Lyra', ja: 'こと座' },
+  cyg: { zh: '天鹅座', en: 'Cygnus', ja: 'はくちょう座' },
+  aql: { zh: '天鹰座', en: 'Aquila', ja: 'わし座' },
+  sco: { zh: '天蝎座', en: 'Scorpius', ja: 'さそり座' },
+  sgr: { zh: '人马座', en: 'Sagittarius', ja: 'いて座' },
+  peg: { zh: '飞马座', en: 'Pegasus', ja: 'ペガスス座' },
+  and: { zh: '仙女座', en: 'Andromeda', ja: 'アンドロメダ座' },
+  psa: { zh: '南鱼座', en: 'Piscis Austrinus', ja: 'みなみのうお座' },
+  ari: { zh: '白羊座', en: 'Aries', ja: 'おひつじ座' },
+  cet: { zh: '鲸鱼座', en: 'Cetus', ja: 'くじら座' },
+  hya: { zh: '长蛇座', en: 'Hydra', ja: 'うみへび座' },
+  crb: { zh: '北冕座', en: 'Corona Borealis', ja: 'かんむり座' },
+  oph: { zh: '蛇夫座', en: 'Ophiuchus', ja: 'へびつかい座' },
+  cor: { zh: '大熊座', en: 'Ursa Major', ja: 'おおぐま座' },
+  car: { zh: '船底座', en: 'Carina', ja: 'りゅうこつ座' },
+  eri: { zh: '波江座', en: 'Eridanus', ja: 'エリダヌス座' },
+  cen: { zh: '半人马座', en: 'Centaurus', ja: 'ケンタウルス座' },
+  cru: { zh: '南十字座', en: 'Crux', ja: 'みなみじゅうじ座' },
+  pav: { zh: '孔雀座', en: 'Pavo', ja: 'くじゃく座' },
+  gru: { zh: '天鹤座', en: 'Grus', ja: 'つる座' },
+  vel: { zh: '船帆座', en: 'Vela', ja: 'ほ座' },
+  tri: { zh: '南三角座', en: 'Triangulum Australe', ja: 'みなみのさんかく座' }
+};
+
+const STAR_NAME_I18N = {
+  umi_polaris: ['Polaris', '北極星'],
+  umi_kochab: ['Kochab', 'コカブ'],
+  uma_dubhe: ['Dubhe', 'ドゥーベ'],
+  uma_merak: ['Merak', 'メラク'],
+  uma_phecda: ['Phecda', 'フェクダ'],
+  uma_megrez: ['Megrez', 'メグレズ'],
+  uma_alioth: ['Alioth', 'アリオト'],
+  uma_mizar: ['Mizar', 'ミザール'],
+  uma_alkaid: ['Alkaid', 'アルカイド'],
+  cas_schedar: ['Schedar', 'シェダル'],
+  ori_betelgeuse: ['Betelgeuse', 'ベテルギウス'],
+  ori_rigel: ['Rigel', 'リゲル'],
+  ori_bellatrix: ['Bellatrix', 'ベラトリックス'],
+  ori_saiph: ['Saiph', 'サイフ'],
+  ori_alnitak: ['Alnitak', 'アルニタク'],
+  ori_alnilam: ['Alnilam', 'アルニラム'],
+  ori_mintaka: ['Mintaka', 'ミンタカ'],
+  cma_sirius: ['Sirius', 'シリウス'],
+  cmi_procyon: ['Procyon', 'プロキオン'],
+  tau_aldebaran: ['Aldebaran', 'アルデバラン'],
+  tau_elnath: ['Elnath', 'エルナト'],
+  tau_alcyone: ['Alcyone', 'アルキオネ'],
+  gem_pollux: ['Pollux', 'ポルックス'],
+  gem_castor: ['Castor', 'カストル'],
+  aur_capella: ['Capella', 'カペラ'],
+  per_mirfak: ['Mirfak', 'ミルファク'],
+  per_algol: ['Algol', 'アルゴル'],
+  leo_regulus: ['Regulus', 'レグルス'],
+  leo_denebola: ['Denebola', 'デネボラ'],
+  leo_algieba: ['Algieba', 'アルギエバ'],
+  boo_arcturus: ['Arcturus', 'アークトゥルス'],
+  vir_spica: ['Spica', 'スピカ'],
+  lyr_vega: ['Vega', 'ベガ'],
+  cyg_deneb: ['Deneb', 'デネブ'],
+  cyg_sadr: ['Sadr', 'サドル'],
+  cyg_gienah: ['Gienah', 'ギェナー'],
+  cyg_fawaris: ['Fawaris', 'ファワリス'],
+  cyg_albireo: ['Albireo', 'アルビレオ'],
+  aql_altair: ['Altair', 'アルタイル'],
+  aql_tarazed: ['Tarazed', 'タラゼド'],
+  aql_alshain: ['Alshain', 'アルシャイン'],
+  sco_antares: ['Antares', 'アンタレス'],
+  sco_shaula: ['Shaula', 'シャウラ'],
+  sgr_kaus_aus: ['Kaus Australis', 'カウス・アウストラリス'],
+  sgr_nunki: ['Nunki', 'ヌンキ'],
+  peg_scheat: ['Scheat', 'シェアト'],
+  peg_markab: ['Markab', 'マルカブ'],
+  peg_algenib: ['Algenib', 'アルゲニブ'],
+  and_alpheratz: ['Alpheratz', 'アルフェラッツ'],
+  and_mirach: ['Mirach', 'ミラク'],
+  and_almach: ['Almach', 'アルマク'],
+  psa_fomalhaut: ['Fomalhaut', 'フォーマルハウト'],
+  ari_hamal: ['Hamal', 'ハマル'],
+  cet_diphda: ['Diphda', 'ディフダ'],
+  hya_alphard: ['Alphard', 'アルファルド'],
+  crb_alphecca: ['Alphecca', 'アルフェッカ'],
+  oph_rasalhague: ['Rasalhague', 'ラス・アルハゲ'],
+  car_canopus: ['Canopus', 'カノープス'],
+  eri_achernar: ['Achernar', 'アケルナル'],
+  cen_rigil: ['Alpha Centauri', 'ケンタウルス座α星'],
+  cen_hadar: ['Hadar', 'ハダル'],
+  cru_acrux: ['Acrux', 'アクルックス'],
+  cru_mimosa: ['Mimosa', 'ミモザ'],
+  cru_gacrux: ['Gacrux', 'ガクルックス']
+};
+
+function getStarLabel(id, zhName, lang = 'zh') {
+  if (!zhName) return null;
+  if (lang === 'zh') return zhName;
+  const pair = STAR_NAME_I18N[id];
+  if (pair) return lang === 'ja' ? pair[1] : pair[0];
+  const raw = String(id || '').split('_').slice(1).join(' ');
+  return raw ? raw.charAt(0).toUpperCase() + raw.slice(1) : zhName;
+}
+
+function getConstellationLabel(id, lang = 'zh') {
+  const prefix = String(id || '').split('_')[0];
+  const l = lang === 'en' ? 'en' : lang === 'ja' ? 'ja' : 'zh';
+  return CONSTELLATION_NAME_I18N[prefix]?.[l] || '';
+}
+
+const DEEP_STAR_B64 = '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';
+let cachedDeepStars = null;
+
+function decodeBase64Bytes(b64) {
+  if (typeof Buffer === 'function') {
+    return Uint8Array.from(Buffer.from(b64, 'base64'));
   }
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
 }
 
-const FIELD_STARS = buildFieldStars(150);
+function bvToPaletteIdx(bv) {
+  if (bv <= -0.1) return 0;
+  if (bv <= 0.15) return 1;
+  if (bv <= 0.45) return 2;
+  if (bv <= 0.85) return 3;
+  if (bv <= 1.35) return 4;
+  return 5;
+}
+
+function getDeepStars() {
+  if (cachedDeepStars) return cachedDeepStars;
+  if (!DEEP_STAR_B64 || DEEP_STAR_B64.startsWith('__')) {
+    cachedDeepStars = { count: 0, ra: new Float32Array(0), dec: new Float32Array(0), mag: new Float32Array(0), bvIdx: new Uint8Array(0) };
+    return cachedDeepStars;
+  }
+  const bytes = decodeBase64Bytes(DEEP_STAR_B64);
+  const count = Math.floor(bytes.length / 6);
+  const ra = new Float32Array(count);
+  const dec = new Float32Array(count);
+  const mag = new Float32Array(count);
+  const bvIdx = new Uint8Array(count);
+  for (let i = 0; i < count; i++) {
+    const off = i * 6;
+    const raU16 = bytes[off] | (bytes[off + 1] << 8);
+    let decI16 = bytes[off + 2] | (bytes[off + 3] << 8);
+    if (decI16 >= 32768) decI16 -= 65536;
+    const magU8 = bytes[off + 4];
+    const bvU8 = bytes[off + 5];
+    ra[i] = (raU16 / 65535) * 24;
+    dec[i] = (decI16 / 32767) * 90;
+    mag[i] = (magU8 / 255) * 8.0 - 1.5;
+    bvIdx[i] = bvToPaletteIdx((bvU8 / 255) * 3.0 - 0.5);
+  }
+  cachedDeepStars = { count, ra, dec, mag, bvIdx };
+  return cachedDeepStars;
+}
 
 // IAU J2000 Galactic Equator (b = 0) points in (RA hours, Dec deg)
 function buildGalacticPlanePoints() {
@@ -370,11 +525,11 @@ export function computeMagLat(lat, lon) {
 }
 
 const PLANET_ELEMENTS = [
-  { id: 'earth', name: '地球', a: 1.00000261, e: 0.01671123, I: 0.0, L0: 100.46457166, dL: 0.98560910, wBar: 102.93768193, Omega: 0.0 },
-  { id: 'venus', name: '金星', a: 0.72333566, e: 0.00677672, I: 3.39467605, L0: 181.97909950, dL: 1.60213034, wBar: 131.60246718, Omega: 76.67984255, mag: -4.0, color: [255, 250, 232] },
-  { id: 'mars', name: '火星', a: 1.52371034, e: 0.09339410, I: 1.84969142, L0: -4.55343205, dL: 0.52402068, wBar: -23.94362959, Omega: 49.55953891, mag: 0.2, color: [255, 168, 122] },
-  { id: 'jupiter', name: '木星', a: 5.20288700, e: 0.04838624, I: 1.30439695, L0: 34.39644051, dL: 0.08309121, wBar: 14.72847983, Omega: 100.47390909, mag: -2.2, color: [255, 244, 218] },
-  { id: 'saturn', name: '土星', a: 9.53667594, e: 0.05386179, I: 2.48599187, L0: 49.95424423, dL: 0.03345965, wBar: 92.59887831, Omega: 113.66242448, mag: 0.6, color: [248, 228, 178], hasRings: true }
+  { id: 'earth', name: '地球', names: { zh: '地球', en: 'Earth', ja: '地球' }, a: 1.00000261, e: 0.01671123, I: 0.0, L0: 100.46457166, dL: 0.98560910, wBar: 102.93768193, Omega: 0.0 },
+  { id: 'venus', name: '金星', names: { zh: '金星', en: 'Venus', ja: '金星' }, a: 0.72333566, e: 0.00677672, I: 3.39467605, L0: 181.97909950, dL: 1.60213034, wBar: 131.60246718, Omega: 76.67984255, mag: -4.0, color: [255, 250, 232] },
+  { id: 'mars', name: '火星', names: { zh: '火星', en: 'Mars', ja: '火星' }, a: 1.52371034, e: 0.09339410, I: 1.84969142, L0: -4.55343205, dL: 0.52402068, wBar: -23.94362959, Omega: 49.55953891, mag: 0.2, color: [255, 168, 122] },
+  { id: 'jupiter', name: '木星', names: { zh: '木星', en: 'Jupiter', ja: '木星' }, a: 5.20288700, e: 0.04838624, I: 1.30439695, L0: 34.39644051, dL: 0.08309121, wBar: 14.72847983, Omega: 100.47390909, mag: -2.2, color: [255, 244, 218] },
+  { id: 'saturn', name: '土星', names: { zh: '土星', en: 'Saturn', ja: '土星' }, a: 9.53667594, e: 0.05386179, I: 2.48599187, L0: 49.95424423, dL: 0.03345965, wBar: 92.59887831, Omega: 113.66242448, mag: 0.6, color: [248, 228, 178], hasRings: true }
 ];
 
 function heliocentricEcliptic(el, d) {
@@ -404,7 +559,8 @@ function heliocentricEcliptic(el, d) {
   return [x, y, z];
 }
 
-export function computePlanets({ utcMs, lat = 39.9042, lstHours = 0, headingDeg = 180 }) {
+export function computePlanets({ utcMs, lat = 39.9042, lstHours = 0, headingDeg = 180, pitchDeg = 32, lang = 'zh' }) {
+  const l = normalizeAstroLang(lang);
   const jd = utcMs / 86400000 + 2440587.5;
   const d = jd - 2451545.0;
   const eps = 23.43928 * DEG_TO_RAD;
@@ -426,11 +582,11 @@ export function computePlanets({ utcMs, lat = 39.9042, lstHours = 0, headingDeg 
     const decDeg = Math.asin(clamp(zeq / dist, -1, 1)) * RAD_TO_DEG;
 
     const { altDeg, azDeg } = equatorialToHorizontal(raHours, decDeg, lat, lstHours);
-    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg });
-    if (proj.inFront && altDeg > -1 && proj.x >= -0.04 && proj.x <= 1.04 && proj.y >= -0.04 && proj.y <= 0.88) {
+    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg, pitchDeg });
+    if (proj.inFront && altDeg > -1 && proj.x >= -0.04 && proj.x <= 1.04 && proj.y >= -0.04 && proj.y <= 0.92) {
       visible.push({
         id: p.id,
-        name: p.name,
+        name: p.names?.[l] || p.name,
         x: proj.x,
         y: proj.y,
         alt: altDeg,
@@ -663,15 +819,27 @@ export function bvToRgb(bv) {
   return [255, 186, 134];
 }
 
-export function computeSkyField({ utcMs = Date.now(), lat = 39.9042, lstHours = 0, headingDeg = 180 }) {
+export function computeSkyField({
+  utcMs = Date.now(),
+  lat = 39.9042,
+  lstHours = 0,
+  headingDeg = 180,
+  pitchDeg = 32,
+  limitingMag = 5.25,
+  includeDeepStars = true,
+  lang = 'zh'
+}) {
   const stars = [];
+  const deepStars = [];
   const byId = new Map();
+  const safePitch = clamp(Number(pitchDeg) || 32, 5, 85);
 
   for (const [id, ra, dec, mag, bv, name] of BRIGHT_STARS) {
     const { altDeg, azDeg } = equatorialToHorizontal(ra, dec, lat, lstHours);
-    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg });
+    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg, pitchDeg: safePitch });
     const entry = {
       id,
+      con: getConstellationLabel(id, lang),
       x: proj.x,
       y: proj.y,
       alt: altDeg,
@@ -679,34 +847,60 @@ export function computeSkyField({ utcMs = Date.now(), lat = 39.9042, lstHours = 
       mag,
       bv,
       color: bvToRgb(bv),
-      name: name || null,
+      name: getStarLabel(id, name, lang),
       phase: (ra * 1.73 + Math.abs(dec) * 0.41) % (Math.PI * 2),
       inFront: proj.inFront
     };
     byId.set(id, entry);
-    if (proj.inFront && altDeg > -0.5 && proj.x >= -0.04 && proj.x <= 1.04 && proj.y >= -0.04 && proj.y <= 0.89) {
+    if (proj.inFront && altDeg > -0.5 && proj.x >= -0.04 && proj.x <= 1.04 && proj.y >= -0.04 && proj.y <= 0.94) {
       stars.push(entry);
     }
   }
 
-  for (const [id, ra, dec, mag, bv] of FIELD_STARS) {
-    const { altDeg, azDeg } = equatorialToHorizontal(ra, dec, lat, lstHours);
-    if (altDeg <= 1) continue;
-    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg });
-    if (proj.inFront && proj.x >= -0.03 && proj.x <= 1.03 && proj.y >= -0.03 && proj.y <= 0.88) {
-      stars.push({
-        id,
-        x: proj.x,
-        y: proj.y,
-        alt: altDeg,
-        az: azDeg,
-        mag,
-        bv,
-        color: bvToRgb(bv),
-        name: null,
-        phase: (ra * 2.31 + Math.abs(dec) * 0.67) % (Math.PI * 2),
-        inFront: true
-      });
+  if (includeDeepStars) {
+    const cat = getDeepStars();
+    const latRad = clamp(lat, -89.9, 89.9) * DEG_TO_RAD;
+    const sinLat = Math.sin(latRad);
+    const cosLat = Math.cos(latRad);
+    const pitchRad = safePitch * DEG_TO_RAD;
+    const sinP = Math.sin(pitchRad);
+    const cosP = Math.cos(pitchRad);
+
+    for (let i = 0; i < cat.count; i++) {
+      const m = cat.mag[i];
+      if (m > limitingMag) break; // Sorted ascending by mag
+      const haRad = (lstHours - cat.ra[i]) * 15 * DEG_TO_RAD;
+      const decRad = cat.dec[i] * DEG_TO_RAD;
+      const sinDec = Math.sin(decRad);
+      const cosDec = Math.cos(decRad);
+      const sinAlt = sinLat * sinDec + cosLat * cosDec * Math.cos(haRad);
+      const altDeg = Math.asin(clamp(sinAlt, -1, 1)) * RAD_TO_DEG;
+      if (altDeg <= 1) continue;
+
+      const east = -cosDec * Math.sin(haRad);
+      const north = sinDec * cosLat - cosDec * sinLat * Math.cos(haRad);
+      const azDeg = normalizeDeg(Math.atan2(east, north) * RAD_TO_DEG);
+      const dAzRad = (((azDeg - headingDeg + 540) % 360) - 180) * DEG_TO_RAD;
+      const altRad = altDeg * DEG_TO_RAD;
+      const cosAlt = Math.cos(altRad);
+      const vx = cosAlt * Math.sin(dAzRad);
+      const vy = sinAlt;
+      const vz = cosAlt * Math.cos(dAzRad);
+      const cy = vy * cosP - vz * sinP;
+      const cz = vy * sinP + vz * cosP;
+      if (cz <= 0.05) continue;
+
+      const k = 2 / (1 + cz);
+      const x = 0.5 + (vx * k) / 2.44;
+      const y = 0.5 - (cy * k) / 1.68;
+      if (x >= -0.02 && x <= 1.02 && y >= -0.02 && y <= 0.92) {
+        deepStars.push([
+          Math.round(x * 10000) / 10000,
+          Math.round(y * 10000) / 10000,
+          Math.round(m * 100) / 100,
+          cat.bvIdx[i]
+        ]);
+      }
     }
   }
 
@@ -716,8 +910,8 @@ export function computeSkyField({ utcMs = Date.now(), lat = 39.9042, lstHours = 
     const b = byId.get(idB);
     if (!a || !b || !a.inFront || !b.inFront) continue;
     if (a.alt < -2 && b.alt < -2) continue;
-    const aIn = a.x >= -0.15 && a.x <= 1.15 && a.y >= -0.15 && a.y <= 0.92;
-    const bIn = b.x >= -0.15 && b.x <= 1.15 && b.y >= -0.15 && b.y <= 0.92;
+    const aIn = a.x >= -0.15 && a.x <= 1.15 && a.y >= -0.15 && a.y <= 0.95;
+    const bIn = b.x >= -0.15 && b.x <= 1.15 && b.y >= -0.15 && b.y <= 0.95;
     if (!aIn && !bIn) continue;
     lines.push([
       Number(a.x.toFixed(4)),
@@ -730,14 +924,14 @@ export function computeSkyField({ utcMs = Date.now(), lat = 39.9042, lstHours = 
   const milkyWay = [];
   for (const pt of GALACTIC_PLANE_PTS) {
     const { altDeg, azDeg } = equatorialToHorizontal(pt.ra, pt.dec, lat, lstHours);
-    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg });
+    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg, pitchDeg: safePitch });
     const visible =
       proj.inFront &&
       altDeg > -4 &&
       proj.x >= -0.2 &&
       proj.x <= 1.2 &&
       proj.y >= -0.2 &&
-      proj.y <= 0.95;
+      proj.y <= 0.98;
     milkyWay.push({
       x: Number(proj.x.toFixed(4)),
       y: Number(proj.y.toFixed(4)),
@@ -747,9 +941,9 @@ export function computeSkyField({ utcMs = Date.now(), lat = 39.9042, lstHours = 
     });
   }
 
-  const planets = computePlanets({ utcMs, lat, lstHours, headingDeg });
+  const planets = computePlanets({ utcMs, lat, lstHours, headingDeg, pitchDeg: safePitch, lang });
 
-  return { stars, lines, milkyWay, planets };
+  return { stars, deepStars, lines, milkyWay, planets };
 }
 
 function computeMoonEquatorial(utcMs) {
@@ -836,6 +1030,7 @@ export function computeMeteorActivity({
   lat = 39.9042,
   lstHours = 0,
   headingDeg = 180,
+  pitchDeg = 32,
   illumination = 0.5,
   lang = 'zh'
 }) {
@@ -870,7 +1065,7 @@ export function computeMeteorActivity({
     const distFromPeak = wrapSolDistance(solarLonDeg, s.solPeak);
     const zhr = Math.max(1, Math.round(s.zhrMax * Math.exp(-Math.pow(distFromPeak / halfW, 1.5))));
     const { altDeg, azDeg } = equatorialToHorizontal(s.ra, s.dec, lat, lstHours);
-    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg });
+    const proj = projectSkyPoint({ altDeg, azDeg, headingDeg, pitchDeg });
 
     const altFactor = Math.max(0.15, Math.sin(Math.max(5, altDeg) * DEG_TO_RAD));
     const moonFactor = 1 - illumination * 0.45;
@@ -974,11 +1169,20 @@ export function computeAstronomy({
   tzOffsetMinutes = -date.getTimezoneOffset(),
   overrideLunarAge = null,
   headingDeg = 180,
+  pitchDeg = 32,
+  bortle = 'auto',
+  population = 0,
+  pm25 = 25,
+  cloudCover = 15,
+  includeDeepStars = true,
   showConstellations = false,
   lang = 'zh'
 } = {}) {
   const safeLang = normalizeAstroLang(lang);
   const safeHeading = normalizeDeg(Number.isFinite(Number(headingDeg)) ? Number(headingDeg) : 180);
+  const safePitch = clamp(Number.isFinite(Number(pitchDeg)) ? Number(pitchDeg) : 32, 5, 85);
+  const safeBortle = bortle === 'city' || bortle === 'suburb' || bortle === 'dark' ? bortle : 'auto';
+  const safePop = Math.max(0, Number(population) || 0);
   const utcMs = date.getTime();
   const localMs = utcMs + tzOffsetMinutes * 60000;
   const localDate = new Date(localMs);
@@ -1055,7 +1259,8 @@ export function computeAstronomy({
   const sunProj = projectSkyPoint({
     altDeg: sunElevDeg,
     azDeg: sunAzDeg,
-    headingDeg: safeHeading
+    headingDeg: safeHeading,
+    pitchDeg: safePitch
   });
   const sunVisible = sunElevDeg > -5 && sunProj.visible;
   const sunX = sunProj.x;
@@ -1103,17 +1308,41 @@ export function computeAstronomy({
   const moonProj = projectSkyPoint({
     altDeg: moonHoriz.altDeg,
     azDeg: moonHoriz.azDeg,
-    headingDeg: safeHeading
+    headingDeg: safeHeading,
+    pitchDeg: safePitch
   });
   const moonVisible = moonHoriz.altDeg > -2 && moonProj.visible;
   const moonX = moonProj.x;
   const moonY = moonProj.y;
+
+  const safePm = Number(pm25 ?? 25);
+  let resolvedBortle = safeBortle;
+  let baseLimitMag = 5.25;
+  if (safeBortle === 'auto') {
+    if (safePop >= 800000 || safePm >= 58) {
+      resolvedBortle = 'city';
+      baseLimitMag = 4.35;
+    } else if ((safePop > 0 && safePop < 80000 && safePm <= 20) || safePm <= 12) {
+      resolvedBortle = 'dark';
+      baseLimitMag = 5.7;
+    } else {
+      resolvedBortle = 'suburb';
+      baseLimitMag = clamp(5.55 - Math.max(0, safePm - 12) * 0.022, 4.55, 5.55);
+    }
+  } else {
+    baseLimitMag = safeBortle === 'city' ? 4.3 : safeBortle === 'dark' ? 5.8 : 5.25;
+  }
+  const moonPenalty = moonHoriz.altDeg > 0 ? illumination * 1.15 : 0;
+  const hazePenalty = clamp((safePm - 25) / 115, 0, 1.25);
+  const cloudPenalty = clamp(Number(cloudCover ?? 15) / 100, 0, 1) * 1.7;
+  const limitingMag = Number(clamp(baseLimitMag - moonPenalty - hazePenalty - cloudPenalty, 2.3, 5.8).toFixed(2));
 
   const meteorShower = computeMeteorActivity({
     utcMs,
     lat,
     lstHours,
     headingDeg: safeHeading,
+    pitchDeg: safePitch,
     illumination,
     lang: safeLang
   });
@@ -1130,7 +1359,11 @@ export function computeAstronomy({
     utcMs,
     lat,
     lstHours,
-    headingDeg: safeHeading
+    headingDeg: safeHeading,
+    pitchDeg: safePitch,
+    limitingMag,
+    includeDeepStars,
+    lang: safeLang
   });
 
   const polarLabels = {
@@ -1146,6 +1379,11 @@ export function computeAstronomy({
     lstHours,
     headingDeg: safeHeading,
     headingLabel: getHeadingLabel(safeHeading, safeLang),
+    pitchDeg: Math.round(safePitch),
+    bortle: safeBortle,
+    resolvedBortle,
+    limitingMag,
+    deepStarCount: (skyField.deepStars?.length || 0) + (skyField.stars?.length || 0),
     showConstellations: Boolean(showConstellations),
     lang: safeLang,
     localHour,

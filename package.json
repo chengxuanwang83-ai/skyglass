@@ -1,6 +1,6 @@
 {
   "name": "skyglass",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Atmospheric real-time sky, astronomy, and frosted-glass UI engine for AI desktop workspaces.",
   "type": "module",
   "main": "src/server.js",

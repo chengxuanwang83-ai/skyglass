@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { computeAstronomy } from './core/astronomy.js';
 import { fetchAurora } from './core/aurora.js';
 import { fetchLiveMeteors } from './core/meteors.js';
+import { fetchSatellites } from './core/satellites.js';
+import { fetchComets } from './core/comets.js';
 import { fetchWeather, searchCity } from './core/weather.js';
 import { renderBackdropSvg, renderHudCardSvg } from './core/backdrop-svg.js';
 import {
@@ -15,6 +17,10 @@ import {
   detectLocationByIp,
   reverseGeocode,
   normalizeLang,
+  normalizePitchDeg,
+  normalizeBortle,
+  normalizeGlassOpacity,
+  normalizeGlassBlur,
   isCoordinateCity,
   distanceKm
 } from './core/config.js';
@@ -231,6 +237,8 @@ const server = http.createServer(async (req, res) => {
       const latParam = url.searchParams.get('lat');
       const lonParam = url.searchParams.get('lon');
       const headingParam = url.searchParams.get('heading');
+      const pitchParam = url.searchParams.get('pitch');
+      const bortleParam = url.searchParams.get('bortle');
       const constellParam = url.searchParams.get('constellations');
       const langParam = url.searchParams.get('lang');
       const lang = normalizeLang(langParam || activeConfig.lang);
@@ -241,13 +249,19 @@ const server = http.createServer(async (req, res) => {
       const safeLon = Number.isFinite(lon) ? lon : activeConfig.lon;
       const rawHeading = headingParam !== null ? Number(headingParam) : activeConfig.headingDeg;
       const headingDeg = Number.isFinite(rawHeading) ? rawHeading : activeConfig.headingDeg;
+      const pitchDeg = pitchParam !== null ? normalizePitchDeg(pitchParam) : activeConfig.pitchDeg;
+      const bortle = bortleParam !== null ? normalizeBortle(bortleParam) : activeConfig.bortle;
+      const popParam = url.searchParams.get('pop');
+      const population = popParam !== null ? Math.max(0, Math.round(Number(popParam) || 0)) : (activeConfig.population || 0);
       const showConstellations =
         constellParam !== null ? constellParam === '1' || constellParam === 'true' : Boolean(activeConfig.showConstellations);
 
-      const [weather, aurora, meteors] = await Promise.all([
-        fetchWeather(safeLat, safeLon, lang),
+      const weatherPromise = fetchWeather(safeLat, safeLon, lang);
+      const [weather, aurora, meteors, comets] = await Promise.all([
+        weatherPromise,
         fetchAurora(safeLat, safeLon, lang),
-        fetchLiveMeteors(safeLat, safeLon, lang)
+        fetchLiveMeteors(safeLat, safeLon, lang),
+        fetchComets(safeLat, safeLon, { headingDeg, pitchDeg, lang })
       ]);
       const astronomy = computeAstronomy({
         date: new Date(),
@@ -255,21 +269,49 @@ const server = http.createServer(async (req, res) => {
         lon: safeLon,
         tzOffsetMinutes: weather.tzOffsetMinutes,
         headingDeg,
+        pitchDeg,
+        bortle,
+        population,
+        pm25: weather.pm25,
+        cloudCover: weather.cloudCover,
+        includeDeepStars: false,
         showConstellations,
         lang
       });
+      const satellites = await fetchSatellites(safeLat, safeLon, {
+        headingDeg,
+        pitchDeg,
+        tzOffsetMinutes: weather.tzOffsetMinutes,
+        lang
+      });
+      if (Array.isArray(comets?.visible)) {
+        for (const c of comets.visible) {
+          const dx = c.x - astronomy.sunX;
+          const dy = c.y - astronomy.sunY;
+          const len = Math.hypot(dx, dy) || 1;
+          c.tailDx = Number((dx / len).toFixed(4));
+          c.tailDy = Number((dy / len).toFixed(4));
+        }
+      }
 
       sendJson(res, 200, {
         city,
         lang,
         headingDeg: astronomy.headingDeg,
+        pitchDeg: astronomy.pitchDeg,
+        bortle: astronomy.bortle,
+        population,
+        glassWeatherFx: Boolean(activeConfig.glassWeatherFx),
+        glassOpacity: activeConfig.glassOpacity,
+        glassBlur: activeConfig.glassBlur,
+        ecoMode: Boolean(activeConfig.ecoMode),
         showConstellations: astronomy.showConstellations,
         weather,
         aurora,
         meteors,
+        satellites,
+        comets,
         astronomy,
-        agent: agentState,
-        showQuota: Boolean(activeConfig.showQuota),
         timestamp: new Date().toISOString()
       });
       return;
@@ -329,6 +371,27 @@ const server = http.createServer(async (req, res) => {
       }
       if (typeof body.headingDeg === 'number' && Number.isFinite(body.headingDeg)) {
         next.headingDeg = Math.round(((body.headingDeg % 360) + 360) % 360);
+      }
+      if (typeof body.pitchDeg === 'number' && Number.isFinite(body.pitchDeg)) {
+        next.pitchDeg = normalizePitchDeg(body.pitchDeg);
+      }
+      if (typeof body.bortle === 'string' && body.bortle.trim()) {
+        next.bortle = normalizeBortle(body.bortle);
+      }
+      if (typeof body.population === 'number' && Number.isFinite(body.population)) {
+        next.population = Math.max(0, Math.round(body.population));
+      }
+      if (typeof body.glassWeatherFx === 'boolean') {
+        next.glassWeatherFx = body.glassWeatherFx;
+      }
+      if (typeof body.glassOpacity === 'number' && Number.isFinite(body.glassOpacity)) {
+        next.glassOpacity = normalizeGlassOpacity(body.glassOpacity);
+      }
+      if (typeof body.glassBlur === 'number' && Number.isFinite(body.glassBlur)) {
+        next.glassBlur = normalizeGlassBlur(body.glassBlur);
+      }
+      if (typeof body.ecoMode === 'boolean') {
+        next.ecoMode = body.ecoMode;
       }
       if (typeof body.showConstellations === 'boolean') {
         next.showConstellations = body.showConstellations;
@@ -399,6 +462,11 @@ const server = http.createServer(async (req, res) => {
         lon,
         tzOffsetMinutes: weather.tzOffsetMinutes,
         headingDeg,
+        pitchDeg: activeConfig.pitchDeg,
+        bortle: activeConfig.bortle,
+        pm25: weather.pm25,
+        cloudCover: weather.cloudCover,
+        includeDeepStars: false,
         showConstellations
       });
       const svg = renderBackdropSvg({ astronomy, weather, aurora });
@@ -422,6 +490,11 @@ const server = http.createServer(async (req, res) => {
         lon: activeConfig.lon,
         tzOffsetMinutes: weather.tzOffsetMinutes,
         headingDeg: activeConfig.headingDeg,
+        pitchDeg: activeConfig.pitchDeg,
+        bortle: activeConfig.bortle,
+        pm25: weather.pm25,
+        cloudCover: weather.cloudCover,
+        includeDeepStars: false,
         showConstellations: Boolean(activeConfig.showConstellations),
         lang
       });

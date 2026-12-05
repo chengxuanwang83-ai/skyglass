@@ -49,6 +49,8 @@ const MESSAGES = {
     copyCherryManual: '请手动复制导入代码',
     collapseBtn: '收起',
     expandBtn: '展开控制台',
+    advOpenBtn: '高级参数',
+    advCloseBtn: '收起参数',
     agPaletteLabel: 'Antigravity 外观',
     agOptAuto: '跟随天景',
     agOptLight: '浅色玻璃',
@@ -82,6 +84,28 @@ const MESSAGES = {
     kpLabel: '地磁 Kp',
     constellationBtn: '星座连线',
     compassBtn: '读取罗盘',
+    bortleLabel: '光污染',
+    bortleAuto: '自动',
+    bortleCity: '城市',
+    bortleSuburb: '郊区',
+    bortleDark: '暗夜',
+    fxSpaceStation: '空间站',
+    fxComet: '大彗星',
+    glassFxBtn: '活体玻璃',
+    ecoBtn: '节能',
+    resetViewBtn: '回正视角',
+    glassOpacityLabel: '通透',
+    glassBlurLabel: '模糊',
+    pitchHud: '朝向 {dir} {deg}° · 仰角 {pitch}°',
+    dragHint: '右键拖动天空可调视角 · 点击下方天象可跳转预览',
+    nextPassLine: '下次{name}过境 {time} · {alt}°',
+    cometActiveLine: '彗星 {name} · {mag}等',
+    timeMachineTip: '点击跳转预览该天象',
+    starKind: '恒星',
+    planetKind: '行星',
+    satKind: '空间站',
+    cometKind: '彗星',
+    magUnit: '等',
     compassReading: '读取中...',
     compassUnavailable: '本机无电子罗盘',
     compassDenied: '未授予方向传感器权限',
@@ -192,6 +216,8 @@ const MESSAGES = {
     copyCherryManual: 'Copy import rule manually',
     collapseBtn: 'Hide',
     expandBtn: 'Show Controls',
+    advOpenBtn: 'Advanced',
+    advCloseBtn: 'Hide Params',
     agPaletteLabel: 'Antigravity Theme',
     agOptAuto: 'Follow Sky',
     agOptLight: 'Light Glass',
@@ -225,6 +251,28 @@ const MESSAGES = {
     kpLabel: 'Kp Index',
     constellationBtn: 'Constellations',
     compassBtn: 'Compass',
+    bortleLabel: 'Sky',
+    bortleAuto: 'Auto',
+    bortleCity: 'City',
+    bortleSuburb: 'Suburb',
+    bortleDark: 'Dark',
+    fxSpaceStation: 'Space Station',
+    fxComet: 'Great Comet',
+    glassFxBtn: 'Glass FX',
+    ecoBtn: 'Eco',
+    resetViewBtn: 'Reset View',
+    glassOpacityLabel: 'Opacity',
+    glassBlurLabel: 'Blur',
+    pitchHud: 'View {dir} {deg}° · Pitch {pitch}°',
+    dragHint: 'Right-drag sky to pan & tilt · Click event lines to jump',
+    nextPassLine: 'Next {name} {time} · {alt}°',
+    cometActiveLine: 'Comet {name} · mag {mag}',
+    timeMachineTip: 'Click to jump to event',
+    starKind: 'Star',
+    planetKind: 'Planet',
+    satKind: 'Station',
+    cometKind: 'Comet',
+    magUnit: 'mag',
     compassReading: 'Reading...',
     compassUnavailable: 'No compass sensor',
     compassDenied: 'Orientation permission denied',
@@ -335,6 +383,8 @@ const MESSAGES = {
     copyCherryManual: '手動でインポートコードをコピーしてください',
     collapseBtn: '閉じる',
     expandBtn: 'パネルを開く',
+    advOpenBtn: '詳細設定',
+    advCloseBtn: '詳細を隠す',
     agPaletteLabel: 'Antigravity 外観',
     agOptAuto: '空景に連動',
     agOptLight: 'ライトガラス',
@@ -368,6 +418,28 @@ const MESSAGES = {
     kpLabel: '地磁気 Kp',
     constellationBtn: '星座線',
     compassBtn: 'コンパス',
+    bortleLabel: '光害',
+    bortleAuto: '自動',
+    bortleCity: '都市',
+    bortleSuburb: '郊外',
+    bortleDark: '暗夜',
+    fxSpaceStation: '宇宙ステーション',
+    fxComet: '大彗星',
+    glassFxBtn: 'ガラス演出',
+    ecoBtn: '省電力',
+    resetViewBtn: '視点リセット',
+    glassOpacityLabel: '透過',
+    glassBlurLabel: 'ぼかし',
+    pitchHud: '方角 {dir} {deg}° · 仰角 {pitch}°',
+    dragHint: '右ドラッグで星空回転 · 天象行クリックでタイムマシン移動',
+    nextPassLine: '次の{name}通過 {time} · {alt}°',
+    cometActiveLine: '彗星 {name} · {mag}等',
+    timeMachineTip: 'クリックしてその天象をプレビュー',
+    starKind: '恒星',
+    planetKind: '惑星',
+    satKind: '宇宙ステーション',
+    cometKind: '彗星',
+    magUnit: '等',
     compassReading: '取得中...',
     compassUnavailable: '電子コンパスなし',
     compassDenied: '方位センサー権限が拒否されました',
@@ -482,10 +554,10 @@ export function getPresetCities(lang = getLang()) {
     ja: ['北京', '海口', 'ハルビン', 'ロンドン']
   }[l];
   return [
-    { key: 'beijing', name: names[0], lat: 39.9042, lon: 116.4074, tz: 480 },
-    { key: 'haikou', name: names[1], lat: 20.044, lon: 110.1999, tz: 480 },
-    { key: 'harbin', name: names[2], lat: 45.8038, lon: 126.5349, tz: 480 },
-    { key: 'london', name: names[3], lat: 51.5072, lon: -0.1276, tz: 0 }
+    { key: 'beijing', name: names[0], lat: 39.9042, lon: 116.4074, tz: 480, pop: 21800000 },
+    { key: 'haikou', name: names[1], lat: 20.044, lon: 110.1999, tz: 480, pop: 2870000 },
+    { key: 'harbin', name: names[2], lat: 45.8038, lon: 126.5349, tz: 480, pop: 10000000 },
+    { key: 'london', name: names[3], lat: 51.5072, lon: -0.1276, tz: 0, pop: 8980000 }
   ];
 }
 
@@ -502,6 +574,15 @@ export function getWeatherOptions(lang = getLang()) {
   ];
 }
 
+export function getBortleOptions(lang = getLang()) {
+  return [
+    { id: 'auto', label: t('bortleAuto', null, lang) },
+    { id: 'city', label: t('bortleCity', null, lang) },
+    { id: 'suburb', label: t('bortleSuburb', null, lang) },
+    { id: 'dark', label: t('bortleDark', null, lang) }
+  ];
+}
+
 export function getEffectOptions(lang = getLang()) {
   return [
     { id: '', label: t('fxAuto', null, lang) },
@@ -514,7 +595,9 @@ export function getEffectOptions(lang = getLang()) {
     { id: 'aurora', label: t('fxAurora', null, lang) },
     { id: 'solar_eclipse', label: t('fxSolarEclipse', null, lang) },
     { id: 'lunar_eclipse', label: t('fxLunarEclipse', null, lang) },
-    { id: 'meteor_shower', label: t('fxMeteorShower', null, lang) }
+    { id: 'meteor_shower', label: t('fxMeteorShower', null, lang) },
+    { id: 'space_station', label: t('fxSpaceStation', null, lang) },
+    { id: 'comet', label: t('fxComet', null, lang) }
   ];
 }
 

@@ -21,6 +21,13 @@ export const DEFAULT_CONFIG = {
   lat: 39.9042,
   lon: 116.4074,
   headingDeg: 180,
+  pitchDeg: 32,
+  bortle: 'auto',
+  population: 0,
+  glassWeatherFx: true,
+  glassOpacity: 100,
+  glassBlur: 18,
+  ecoMode: false,
   showConstellations: false,
   showQuota: false,
   lang: 'zh',
@@ -130,6 +137,30 @@ function normalizeHeadingDeg(val) {
   return Math.round(((n % 360) + 360) % 360);
 }
 
+export function normalizePitchDeg(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return DEFAULT_CONFIG.pitchDeg;
+  return Math.max(5, Math.min(85, Math.round(n)));
+}
+
+export function normalizeBortle(val) {
+  const s = String(val || '').trim().toLowerCase();
+  if (s === 'city' || s === 'suburb' || s === 'dark' || s === 'auto') return s;
+  return 'auto';
+}
+
+export function normalizeGlassOpacity(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return DEFAULT_CONFIG.glassOpacity;
+  return Math.max(55, Math.min(140, Math.round(n)));
+}
+
+export function normalizeGlassBlur(val) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return DEFAULT_CONFIG.glassBlur;
+  return Math.max(6, Math.min(32, Math.round(n)));
+}
+
 export async function loadConfig(rootDir) {
   const filePath = path.join(rootDir, CONFIG_FILENAME);
   try {
@@ -141,6 +172,13 @@ export async function loadConfig(rootDir) {
         ...DEFAULT_CONFIG,
         ...parsed,
         headingDeg: normalizeHeadingDeg(parsed.headingDeg),
+        pitchDeg: normalizePitchDeg(parsed.pitchDeg),
+        bortle: normalizeBortle(parsed.bortle),
+        population: Math.max(0, Math.round(Number(parsed.population) || 0)),
+        glassWeatherFx: parsed.glassWeatherFx !== false,
+        glassOpacity: normalizeGlassOpacity(parsed.glassOpacity),
+        glassBlur: normalizeGlassBlur(parsed.glassBlur),
+        ecoMode: Boolean(parsed.ecoMode),
         showConstellations: Boolean(parsed.showConstellations),
         showQuota: Boolean(parsed.showQuota),
         lang: normalizeLang(parsed.lang)
@@ -158,6 +196,13 @@ export async function saveConfig(rootDir, config) {
     lat: Number(config.lat ?? DEFAULT_CONFIG.lat),
     lon: Number(config.lon ?? DEFAULT_CONFIG.lon),
     headingDeg: normalizeHeadingDeg(config.headingDeg),
+    pitchDeg: normalizePitchDeg(config.pitchDeg),
+    bortle: normalizeBortle(config.bortle),
+    population: Math.max(0, Math.round(Number(config.population) || 0)),
+    glassWeatherFx: config.glassWeatherFx !== false,
+    glassOpacity: normalizeGlassOpacity(config.glassOpacity),
+    glassBlur: normalizeGlassBlur(config.glassBlur),
+    ecoMode: Boolean(config.ecoMode),
     showConstellations: Boolean(config.showConstellations),
     showQuota: Boolean(config.showQuota),
     lang: normalizeLang(config.lang),

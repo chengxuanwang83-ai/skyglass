@@ -15,12 +15,12 @@ English | [简体中文](README.zh-CN.md)
 ## Features
 
 - **Real-Time Weather & Multi-Source Geocoding**: Fetches live weather, cloud cover, wind, visibility, and air quality via Open-Meteo with zero API keys required. Includes multi-provider reverse geocoding (`photon.komoot.io`, `api-bdc.net`, `api.bigdatacloud.net`) with offline nearby-city fallback.
-- **True Spherical Astronomy**: Computes solar trajectory, sunrise/sunset, continuous 29.53-day lunar phase, J2000 bright-star catalog, constellations, analytical Milky Way, 4 naked-eye planets (Venus, Mars, Jupiter, Saturn with rings), and compass-based stereographic viewport projection.
-- **Live Space Weather & Celestial Events**:
+- **True Spherical Astronomy**: Computes solar trajectory, sunrise/sunset, continuous 29.53-day lunar phase, a compact 4,080-star BSC5 catalog (142 named bright stars + 3,938 Base64-packed stars to mag 5.8) with moonlight/cloud/PM2.5 limiting magnitude and City/Suburb/Dark Bortle presets, constellations, analytical Milky Way, 4 naked-eye planets (Venus, Mars, Jupiter, Saturn with rings), and interactive right-click pan & tilt camera projection (`5°–85°` pitch).
+- **Live Space Weather, Satellites & Celestial Events**:
   - **Aurora**: Real-time NOAA SWPC Kp index and OVATION aurora oval data rendered as multi-layer silky drapery.
-  - **Eclipses**: Built-in 2026–2030 NASA solar and lunar eclipse catalog with daytime totality darkening, corona, diamond ring, and local countdown.
-  - **Meteors**: Active radiant-point showers, live Global Meteor Network (GMN) flux, and NASA JPL CNEOS fireball reports.
-- **Luminance-Adaptive Frosted Glass**: Measures live sky luminance and automatically switches between light glass and high-contrast dark glass, plus sub-zero frost rims and rain/snow/thunderstorm canvas effects.
+  - **Space Stations & Comets**: Live CelesTrak orbital propagation for ISS, Tiangong (CSS), and Hubble with 24h visible-pass prediction, plus MPC comet tracking with twin ion and curved dust tails and simulation presets.
+  - **Eclipses & Meteors**: Built-in 2026–2030 NASA solar and lunar eclipse catalog, active radiant-point showers, GMN flux, NASA JPL CNEOS fireballs, hover star/satellite/comet inspector, and one-click Celestial Time-Machine jump.
+- **Living Weather Glass & Eco Mode**: Measures live sky luminance for adaptive dark/light contrast (including night selection-bar contrast), adds optional composer top-edge snow caps, raindrop rim splashes, temperature/humidity frost/dew/warm rim textures, persistent glass opacity/blur sliders, and background-aware Eco FPS throttling.
 - **Trilingual UI**: Built-in English (`en`), Simplified Chinese (`zh`), and Japanese (`ja`) language switcher in the local control panel (`http://127.0.0.1:47890`).
 
 ## Quick Start
@@ -46,9 +46,9 @@ Open `http://127.0.0.1:47890` in your browser to use the interactive preview and
 
 ## Architecture
 
-- `src/core/astronomy.js` — Shared pure-JS solar, lunar, J2000 starfield, planet, eclipse, and meteor engine
+- `src/core/astronomy.js` — Shared pure-JS solar, lunar, 4,080-star BSC5 starfield, planet, eclipse, and meteor engine
 - `src/core/weather.js` — Open-Meteo weather fetcher, multi-language city search, and offline defaults
-- `src/core/aurora.js` & `src/core/meteors.js` — Live NOAA SWPC, GMN meteor flux, and NASA fireball fetchers
+- `src/core/aurora.js`, `src/core/meteors.js`, `src/core/satellites.js` & `src/core/comets.js` — Live NOAA SWPC aurora, GMN meteors, NASA fireballs, CelesTrak space stations, and MPC comet trackers
 - `src/core/config.js` — Local config storage and multi-source reverse geocoding with offline fallback
 - `src/core/backdrop-svg.js` — Self-contained animated SVG backdrop and HUD generator for CSS-only adapters
 - `src/server.js` — Local HTTP server and lifecycle manager bound strictly to `127.0.0.1:47890`
