@@ -547,6 +547,9 @@
       liveMeteors: null,
       liveSatellites: null,
       liveComets: null,
+      simComets: null,
+      simCometsKey: '',
+      simCometsTimer: null,
       snowShedUntil: 0,
       lastEclipseTarget: null,
       lastMeteorTarget: null,
@@ -693,13 +696,24 @@
               effectOverride: state.effectOverride
             };
 
+      if (state.mode === 'sim') {
+        requestSimComets(date, astro);
+      } else {
+        if (state.simCometsTimer) {
+          clearTimeout(state.simCometsTimer);
+          state.simCometsTimer = null;
+        }
+        state.simComets = null;
+        state.simCometsKey = '';
+      }
+
       engine.setState({
         astronomy: astro,
         weatherCategory,
         weather: activeWeather,
         aurora: state.liveAurora,
-        satellites: state.liveSatellites,
-        comets: state.liveComets,
+        satellites: state.mode === 'sim' ? null : state.liveSatellites,
+        comets: state.mode === 'sim' ? state.simComets : state.liveComets,
         glassWeatherFx: state.glassWeatherFx,
         ecoMode: state.ecoMode
       });
@@ -887,11 +901,12 @@
 
       const satCometEl = document.getElementById('card-sat-comet-info');
       const satCometParts = [];
-      const np = state.liveSatellites?.nextPass;
+      const np = state.mode === 'live' ? state.liveSatellites?.nextPass : null;
       if (np && np.name) {
         satCometParts.push(t('nextPassLine', { name: np.name, time: np.peakTimeText || '--:--', alt: np.maxAltDeg }, lang));
       }
-      const cm = state.liveComets?.brightest;
+      const activeCometState = state.mode === 'sim' ? state.simComets : state.liveComets;
+      const cm = activeCometState?.brightest;
       if (cm && cm.name) {
         satCometParts.push(t('cometActiveLine', { name: cm.name, mag: Number(cm.mag).toFixed(1) }, lang));
       }
@@ -1037,6 +1052,29 @@
       } catch {
         // Ignore transient errors
       }
+    }
+
+    function requestSimComets(date, astro) {
+      const bucketMs = Math.round(date.getTime() / 300000) * 300000;
+      const key = `${bucketMs}|${state.lat.toFixed(2)}|${state.lon.toFixed(2)}|${Math.round(state.headingDeg)}|${Math.round(state.pitchDeg)}|${state.lang}`;
+      if (key === state.simCometsKey) return;
+      state.simCometsKey = key;
+      state.simComets = null;
+      if (state.simCometsTimer) clearTimeout(state.simCometsTimer);
+      const url = `/api/comets?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&heading=${Math.round(state.headingDeg)}&pitch=${Math.round(state.pitchDeg)}&lang=${encodeURIComponent(state.lang)}&utcMs=${encodeURIComponent(date.getTime())}&sunX=${encodeURIComponent(astro.sunX.toFixed(4))}&sunY=${encodeURIComponent(astro.sunY.toFixed(4))}`;
+      state.simCometsTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) return;
+          const data = await res.json();
+          if (state.mode === 'sim' && state.simCometsKey === key) {
+            state.simComets = data;
+            updateScene();
+          }
+        } catch {
+          // Ignore transient simulation comet errors
+        }
+      }, 180);
     }
 
     function renderButtons(containerId, items, activeFn, onClick) {

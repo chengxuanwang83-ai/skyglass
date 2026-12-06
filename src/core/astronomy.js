@@ -1021,6 +1021,14 @@ export function computeSolarLongitudeDeg(utcMs) {
   return normalizeDeg(L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g));
 }
 
+export function computeSolarLongitudeJ2000Deg(utcMs) {
+  const jd = utcMs / 86400000 + 2440587.5;
+  const d = jd - 2451545.0;
+  const ofDate = computeSolarLongitudeDeg(utcMs);
+  const precessionDeg = 0.0139697 * (d / 365.25);
+  return normalizeDeg(ofDate - precessionDeg);
+}
+
 function wrapSolDistance(aDeg, bDeg) {
   return Math.abs(((aDeg - bDeg + 540) % 360) - 180);
 }
@@ -1035,7 +1043,7 @@ export function computeMeteorActivity({
   lang = 'zh'
 }) {
   const l = normalizeAstroLang(lang);
-  const solarLonDeg = computeSolarLongitudeDeg(utcMs);
+  const solarLonDeg = computeSolarLongitudeJ2000Deg(utcMs);
   const allActive = [];
   let best = null;
   let nextMajor = null;

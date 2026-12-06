@@ -3,12 +3,12 @@ const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 const GAUSS_K = 0.01720209895;
 
-// Verified bright / notable periodic & upcoming 2026-2028 comets fallback
+// Verified bright / notable periodic & upcoming 2026-2028 comets fallback (MPC elements 2026-12-05)
 const FALLBACK_COMETS = [
-  { id: '2P', name: '2P/Encke', names: { zh: '2P/恩克彗星', en: '2P/Encke', ja: '2P/エンケ彗星' }, tpJd: 2461442.8, q: 0.336, e: 0.848, w: 187.3, om: 334.0, inc: 11.4, H: 14.2, G: 6.0 },
-  { id: '10P', name: '10P/Tempel 2', names: { zh: '10P/坦普尔2号彗星', en: '10P/Tempel 2', ja: '10P/テンペル第2彗星' }, tpJd: 2461255.1, q: 1.422, e: 0.537, w: 195.5, om: 117.8, inc: 12.0, H: 6.0, G: 8.0 },
-  { id: '45P', name: '45P/Honda-Mrkos-Pajdusakova', names: { zh: '45P/本田彗星', en: '45P/Honda-Mrkos-P.', ja: '45P/本田・ムルコス・パイドゥシャーコヴァー彗星' }, tpJd: 2461640.5, q: 0.533, e: 0.824, w: 326.2, om: 89.0, inc: 4.25, H: 12.2, G: 6.0 },
-  { id: 'C/2026 C1', name: 'C/2026 C1 (Tsuchinshan)', names: { zh: 'C/2026 C1 紫金山彗星', en: 'C/2026 C1 (Tsuchinshan)', ja: 'C/2026 C1 紫金山彗星' }, tpJd: 2462040.0, q: 0.42, e: 0.998, w: 132.0, om: 245.0, inc: 52.0, H: 6.5, G: 4.0 }
+  { id: '2P', name: '2P/Encke', names: { zh: '2P/恩克彗星', en: '2P/Encke', ja: '2P/エンケ彗星' }, tpJd: 2461446.7274, q: 0.338586, e: 0.847330, w: 187.2884, om: 334.0197, inc: 11.3479, H: 11.5, G: 4.0 },
+  { id: '10P', name: '10P/Tempel 2', names: { zh: '10P/坦普尔2号彗星', en: '10P/Tempel 2', ja: '10P/テンペル第2彗星' }, tpJd: 2461254.5982, q: 1.417702, e: 0.537428, w: 195.4560, om: 117.7967, inc: 12.0271, H: 13.1, G: 4.0 },
+  { id: '45P', name: '45P/Honda-Mrkos-Pajdusakova', names: { zh: '45P/本田彗星', en: '45P/Honda-Mrkos-P.', ja: '45P/本田・ムルコス・パイドゥシャーコヴァー彗星' }, tpJd: 2461649.3010, q: 0.558383, e: 0.817341, w: 327.9638, om: 87.6667, inc: 4.3236, H: 13.5, G: 8.0 },
+  { id: 'C/2026 C1', name: 'C/2026 C1 (Tsuchinshan)', names: { zh: 'C/2026 C1 紫金山彗星', en: 'C/2026 C1 (Tsuchinshan)', ja: 'C/2026 C1 紫金山彗星' }, tpJd: 2462082.3426, q: 1.152211, e: 1.000021, w: 310.7164, om: 3.6218, inc: 99.5725, H: 4.4, G: 4.0 }
 ];
 
 let cachedComets = {
@@ -104,8 +104,10 @@ function earthHeliocentric(jd) {
   const M = normDeg(357.529 + 0.98560028 * d) * DEG_TO_RAD;
   const L = normDeg(280.466 + 0.98564736 * d) * DEG_TO_RAD;
   const lam = L + (1.915 * Math.sin(M) + 0.02 * Math.sin(2 * M)) * DEG_TO_RAD;
+  // Convert geocentric Sun longitude of date to heliocentric J2000 Earth vector
+  const lamJ2000 = lam - 0.0139697 * (d / 365.25) * DEG_TO_RAD;
   const r = 1.00014 - 0.01671 * Math.cos(M) - 0.00014 * Math.cos(2 * M);
-  return [r * Math.cos(lam), r * Math.sin(lam), 0];
+  return [-r * Math.cos(lamJ2000), -r * Math.sin(lamJ2000), 0];
 }
 
 function cometHeliocentric(c, jd) {
@@ -126,8 +128,8 @@ function cometHeliocentric(c, jd) {
     r = a * (1 - e * Math.cos(E));
     nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(E / 2), Math.sqrt(1 - e) * Math.cos(E / 2));
   } else {
-    // Barker / near-parabolic solver
-    const W = (3 * GAUSS_K * dt) / (Math.SQRT2 * Math.pow(q, 1.5));
+    // Barker / near-parabolic solver: s^3 + 3s = 2W
+    const W = (3 * GAUSS_K * dt) / (2 * Math.SQRT2 * Math.pow(q, 1.5));
     const Y = Math.cbrt(W + Math.sqrt(W * W + 1));
     const s = Y - 1 / Y;
     r = q * (1 + s * s);

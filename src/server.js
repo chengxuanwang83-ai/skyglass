@@ -317,6 +317,45 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (req.method === 'GET' && pathname === '/api/comets') {
+      const latParam = url.searchParams.get('lat');
+      const lonParam = url.searchParams.get('lon');
+      const headingParam = url.searchParams.get('heading');
+      const pitchParam = url.searchParams.get('pitch');
+      const langParam = url.searchParams.get('lang');
+      const utcMsParam = url.searchParams.get('utcMs');
+      const sunXParam = url.searchParams.get('sunX');
+      const sunYParam = url.searchParams.get('sunY');
+
+      const lat = latParam !== null ? Number(latParam) : activeConfig.lat;
+      const lon = lonParam !== null ? Number(lonParam) : activeConfig.lon;
+      const safeLat = Number.isFinite(lat) ? lat : activeConfig.lat;
+      const safeLon = Number.isFinite(lon) ? lon : activeConfig.lon;
+      const rawHeading = headingParam !== null ? Number(headingParam) : activeConfig.headingDeg;
+      const headingDeg = Number.isFinite(rawHeading) ? rawHeading : activeConfig.headingDeg;
+      const pitchDeg = pitchParam !== null ? normalizePitchDeg(pitchParam) : activeConfig.pitchDeg;
+      const lang = normalizeLang(langParam || activeConfig.lang);
+      const rawUtcMs = utcMsParam !== null ? Number(utcMsParam) : Date.now();
+      const MIN_UTC_MS = Date.UTC(1900, 0, 1);
+      const MAX_UTC_MS = Date.UTC(2100, 0, 1);
+      const safeUtcMs = Number.isFinite(rawUtcMs) && rawUtcMs >= MIN_UTC_MS && rawUtcMs <= MAX_UTC_MS ? rawUtcMs : Date.now();
+      const rawSunX = sunXParam !== null ? Number(sunXParam) : 0.5;
+      const rawSunY = sunYParam !== null ? Number(sunYParam) : 1.2;
+      const safeSunX = Number.isFinite(rawSunX) ? rawSunX : 0.5;
+      const safeSunY = Number.isFinite(rawSunY) ? rawSunY : 1.2;
+
+      const comets = await fetchComets(safeLat, safeLon, {
+        headingDeg,
+        pitchDeg,
+        lang,
+        utcMs: safeUtcMs,
+        sunX: safeSunX,
+        sunY: safeSunY
+      });
+      sendJson(res, 200, comets);
+      return;
+    }
+
     if (req.method === 'GET' && pathname === '/api/geocode') {
       const q = url.searchParams.get('q') || '';
       const lang = normalizeLang(url.searchParams.get('lang') || activeConfig.lang);
