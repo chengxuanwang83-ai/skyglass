@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { computeAstronomy } from './core/astronomy.js';
 import { fetchAurora } from './core/aurora.js';
 import { fetchLiveMeteors } from './core/meteors.js';
-import { fetchSatellites } from './core/satellites.js';
+import { fetchSatellites, prefetchSatellites } from './core/satellites.js';
 import { fetchComets } from './core/comets.js';
 import { fetchWeather, searchCity } from './core/weather.js';
 import { renderBackdropSvg, renderHudCardSvg } from './core/backdrop-svg.js';
@@ -108,7 +108,33 @@ function readJsonBody(req) {
   });
 }
 
-const handlePanel = antigravityPanel(ROOT_DIR, PORT, sendJson, readJsonBody);
+export function isAllowedLocalHost(hostHeader, port = PORT) {
+  if (!hostHeader) return true;
+  const h = String(hostHeader).trim().toLowerCase();
+  const p = Number(port);
+  return h === `127.0.0.1:${p}` || h === `localhost:${p}` || (p === 80 && (h === '127.0.0.1' || h === 'localhost'));
+}
+
+export function isAllowedLocalOrigin(origin) {
+  if (typeof origin !== 'string' || !origin) return false;
+  return /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(origin.trim());
+}
+
+export function resolvePublicPath(publicDir, pathname) {
+  let cleanPath = String(pathname || '/');
+  try {
+    cleanPath = decodeURIComponent(cleanPath);
+  } catch {
+    return null;
+  }
+  const relPath = cleanPath === '/' ? 'index.html' : cleanPath.replace(/^\/+/, '');
+  const resolved = path.resolve(publicDir, relPath);
+  const rootResolved = path.resolve(publicDir);
+  if (resolved !== rootResolved && !resolved.startsWith(rootResolved + path.sep)) {
+    return null;
+  }
+  return resolved;
+}
 
 const MANAGED_BY_BRIDGE = process.argv.includes('--managed-by-bridge');
 const SERVER_START_MS = Date.now();
@@ -130,60 +156,56 @@ function pruneStaleBridges(now = Date.now()) {
   }
 }
 
-if (MANAGED_BY_BRIDGE) {
-  const lifecycleTimer = setInterval(() => {
-    const now = Date.now();
-    pruneStaleBridges(now);
-
-    if (activeBridges.size > 0) {
-      shutdownDeadlineMs = null;
+export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
+  let panelHandler = null;
+  const server = http.createServer(async (req, res) => {
+    const activePort = server.address()?.port || port;
+    if (!isAllowedLocalHost(req.headers.host, activePort)) {
+      sendJson(res, 403, { error: 'Forbidden host' });
       return;
     }
 
-    // If Antigravity terminated abruptly without sending bridge-exit, start delayed shutdown after warm-up
-    if (shutdownDeadlineMs === null && now - SERVER_START_MS > 60000) {
-      shutdownDeadlineMs = now + DEFAULT_GRACE_MS;
+    const origin = req.headers.origin;
+    if (origin && isAllowedLocalOrigin(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
     }
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-SkyGlass-Panel');
 
-    if (shutdownDeadlineMs !== null && now >= shutdownDeadlineMs) {
-      if (activeInstallCount > 0 || now - lastPanelActivityMs < 45000) {
-        shutdownDeadlineMs = now + 60000;
+    if (req.method === 'OPTIONS') {
+      if (origin && !isAllowedLocalOrigin(origin)) {
+        sendJson(res, 403, { error: 'Forbidden origin' });
         return;
       }
-      clearInterval(lifecycleTimer);
-      server.close(() => process.exit(0));
-      setTimeout(() => process.exit(0), 2000).unref();
-    }
-  }, 5000);
-  lifecycleTimer.unref();
-}
-
-const server = http.createServer(async (req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204);
-    res.end();
-    return;
-  }
-
-  const url = new URL(req.url || '/', `http://${HOST}:${PORT}`);
-  const pathname = url.pathname;
-
-  try {
-    if (pathname.startsWith('/api/antigravity/')) {
-      const action = pathname.slice('/api/antigravity/'.length);
-      lastPanelActivityMs = Date.now();
-      if (action === 'install') activeInstallCount++;
-      try {
-        await handlePanel(req, res, action);
-      } finally {
-        if (action === 'install') activeInstallCount = Math.max(0, activeInstallCount - 1);
-      }
+      res.writeHead(204);
+      res.end();
       return;
     }
+
+    const url = new URL(req.url || '/', `http://${host}:${activePort}`);
+    const pathname = url.pathname;
+
+    try {
+      if (pathname.startsWith('/api/antigravity/')) {
+        if (!panelHandler) {
+          panelHandler = antigravityPanel(ROOT_DIR, activePort, sendJson, readJsonBody);
+        }
+        const action = pathname.slice('/api/antigravity/'.length);
+        lastPanelActivityMs = Date.now();
+        if (action === 'install') activeInstallCount++;
+        try {
+          await panelHandler(req, res, action);
+        } finally {
+          if (action === 'install') activeInstallCount = Math.max(0, activeInstallCount - 1);
+        }
+        return;
+      }
+
+      if (req.method !== 'GET' && req.method !== 'HEAD' && origin !== undefined && !isAllowedLocalOrigin(origin)) {
+        sendJson(res, 403, { error: 'Forbidden origin' });
+        return;
+      }
     if (pathname.startsWith('/api/lifecycle/')) {
       const remoteAddr = req.socket?.remoteAddress || '';
       const isLoopback = remoteAddr === '127.0.0.1' || remoteAddr === '::1' || remoteAddr === '::ffff:127.0.0.1';
@@ -261,7 +283,8 @@ const server = http.createServer(async (req, res) => {
         weatherPromise,
         fetchAurora(safeLat, safeLon, lang),
         fetchLiveMeteors(safeLat, safeLon, lang),
-        fetchComets(safeLat, safeLon, { headingDeg, pitchDeg, lang })
+        fetchComets(safeLat, safeLon, { headingDeg, pitchDeg, lang }),
+        prefetchSatellites()
       ]);
       const astronomy = computeAstronomy({
         date: new Date(),
@@ -567,8 +590,14 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === 'GET' && pathname === '/core/astronomy.js') {
-      const filePath = path.join(__dirname, 'core', 'astronomy.js');
+    if (req.method === 'GET' && pathname.startsWith('/core/')) {
+      const modName = pathname.slice('/core/'.length);
+      if (!['astronomy.js', 'weather.js', 'comets.js'].includes(modName)) {
+        res.writeHead(404);
+        res.end('Not Found');
+        return;
+      }
+      const filePath = path.join(__dirname, 'core', modName);
       const content = await fs.readFile(filePath);
       res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
       res.end(content);
@@ -576,9 +605,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET') {
-      const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
-      const resolved = path.resolve(PUBLIC_DIR, relPath);
-      if (!resolved.startsWith(PUBLIC_DIR)) {
+      const resolved = resolvePublicPath(PUBLIC_DIR, pathname);
+      if (!resolved) {
         res.writeHead(403);
         res.end('Forbidden');
         return;
@@ -601,12 +629,56 @@ const server = http.createServer(async (req, res) => {
     }
     sendJson(res, 500, { error: err?.message || 'Internal Server Error' });
   }
-});
-
-initLocationConfig()
-  .catch(() => {})
-  .finally(() => {
-    server.listen(PORT, HOST, () => {
-      console.log(`SkyGlass server listening on http://${HOST}:${PORT} (${activeConfig.city})`);
-    });
   });
+  return server;
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  const server = createSkyGlassServer({ port: PORT, host: HOST });
+
+  if (MANAGED_BY_BRIDGE) {
+    const lifecycleTimer = setInterval(() => {
+      const now = Date.now();
+      pruneStaleBridges(now);
+
+      if (activeBridges.size > 0) {
+        shutdownDeadlineMs = null;
+        return;
+      }
+
+      // If Antigravity terminated abruptly without sending bridge-exit, start delayed shutdown after warm-up
+      if (shutdownDeadlineMs === null && now - SERVER_START_MS > 60000) {
+        shutdownDeadlineMs = now + DEFAULT_GRACE_MS;
+      }
+
+      if (shutdownDeadlineMs !== null && now >= shutdownDeadlineMs) {
+        if (activeInstallCount > 0 || now - lastPanelActivityMs < 45000) {
+          shutdownDeadlineMs = now + 60000;
+          return;
+        }
+        clearInterval(lifecycleTimer);
+        server.close(() => process.exit(0));
+        setTimeout(() => process.exit(0), 2000).unref();
+      }
+    }, 5000);
+    lifecycleTimer.unref();
+  }
+
+  server.on('error', (err) => {
+    if (err && err.code === 'EADDRINUSE') {
+      console.error(`SkyGlass server is already running on http://${HOST}:${PORT} (or port ${PORT} is in use). Open http://${HOST}:${PORT} directly, or run with PORT=<port>.`);
+      process.exit(1);
+    }
+    console.error(err);
+    process.exit(1);
+  });
+
+  initLocationConfig()
+    .catch(() => {})
+    .finally(() => {
+      server.listen(PORT, HOST, () => {
+        console.log(`SkyGlass server listening on http://${HOST}:${PORT} (${activeConfig.city})`);
+      });
+    });
+}

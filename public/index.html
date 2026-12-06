@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SkyGlass 实时天景工作区预览</title>
-  <link rel="stylesheet" href="/glass.css" />
+  <link rel="stylesheet" href="./glass.css" />
   <style>
     * { box-sizing: border-box; }
     html, body {
@@ -428,10 +428,15 @@
 
         <main class="main-pane">
           <div class="top-bar">
-            <div class="pill sg-pill">
-              <span class="dot" style="background: #38bdf8;"></span>
-              <span data-i18n="engineTitle">SkyGlass 本地引擎</span>
-              <span id="data-source-tag" style="color: var(--sg-muted);">实时同步</span>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <div class="pill sg-pill">
+                <span class="dot" style="background: #38bdf8;"></span>
+                <span data-i18n="engineTitle">SkyGlass 本地引擎</span>
+                <span id="data-source-tag" style="color: var(--sg-muted);">实时同步</span>
+              </div>
+              <a id="demo-github-link" class="pill sg-pill hidden" href="https://github.com/chengxuanwang83-ai/skyglass" target="_blank" rel="noopener noreferrer" style="text-decoration: none; font-size: 12px;">
+                GitHub ↗
+              </a>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px;">
@@ -476,8 +481,8 @@
   </div>
 
   <script type="module">
-    import { computeAstronomy, formatHour, getHeadingLabel } from '/core/astronomy.js';
-    import { SkyEngine } from '/sky-engine.js';
+    import { computeAstronomy, formatHour, getHeadingLabel } from './core/astronomy.js';
+    import { SkyEngine } from './sky-engine.js';
     import {
       LANG_OPTIONS,
       normalizeLang,
@@ -495,7 +500,46 @@
       getAqiBadge,
       getCloudLabel,
       formatMonth
-    } from '/i18n.js';
+    } from './i18n.js';
+
+    const IS_STATIC_DEMO =
+      new URLSearchParams(window.location.search).get('demo') === '1' ||
+      (window.location.hostname !== '127.0.0.1' && window.location.hostname !== 'localhost');
+    const DEMO_CONFIG_KEY = 'skyglass.demoConfig';
+
+    function getInitialLang() {
+      try {
+        const saved = localStorage.getItem('skyglass.lang');
+        if (saved) return normalizeLang(saved);
+      } catch {}
+      if (IS_STATIC_DEMO && typeof navigator !== 'undefined') {
+        const nav = String(navigator.language || '').toLowerCase();
+        if (nav.startsWith('ja')) return 'ja';
+        if (nav.startsWith('zh')) return 'zh';
+        return 'en';
+      }
+      return getLang();
+    }
+
+    let demoModulesPromise = null;
+    function getDemoModules() {
+      if (!demoModulesPromise) {
+        demoModulesPromise = Promise.all([
+          import('./core/weather.js'),
+          import('./core/comets.js')
+        ]).then(([weather, comets]) => ({ ...weather, ...comets }));
+      }
+      return demoModulesPromise;
+    }
+
+    if (IS_STATIC_DEMO) {
+      const cherryBtn = document.getElementById('copy-cherry-btn');
+      if (cherryBtn) cherryBtn.style.display = 'none';
+      const agControls = document.getElementById('ag-controls');
+      if (agControls) agControls.style.display = 'none';
+      const ghLink = document.getElementById('demo-github-link');
+      if (ghLink) ghLink.classList.remove('hidden');
+    }
 
     function isCoordLabel(text) {
       return /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(String(text || ''));
@@ -513,7 +557,7 @@
 
     const now = new Date();
     const state = {
-      lang: getLang(),
+      lang: getInitialLang(),
       mode: 'live', // 'live' | 'sim'
       city: '北京',
       lat: 39.9042,
@@ -582,7 +626,8 @@
       const cityInput = document.getElementById('city-input');
       if (cityInput) cityInput.placeholder = t('cityPlaceholder', null, lang);
       for (const el of document.querySelectorAll('[data-i18n]')) {
-        el.textContent = t(el.dataset.i18n, null, lang);
+        const key = IS_STATIC_DEMO && el.dataset.i18n === 'engineTitle' ? 'demoEngineTitle' : el.dataset.i18n;
+        el.textContent = t(key, null, lang);
       }
     }
 
@@ -955,6 +1000,12 @@
         lang: state.lang
       };
       if (locationSource) payload.locationSource = locationSource;
+      if (IS_STATIC_DEMO) {
+        try {
+          localStorage.setItem(DEMO_CONFIG_KEY, JSON.stringify(payload));
+        } catch {}
+        return;
+      }
       try {
         await fetch('/api/config', {
           method: 'POST',
@@ -972,48 +1023,75 @@
       headingSaveTimer = setTimeout(() => syncConfigToServer(), 250);
     }
 
+    function applyConfigSnapshot(cfg) {
+      if (!cfg) return;
+      state.city = cfg.city || state.city;
+      state.lat = Number(cfg.lat ?? state.lat);
+      state.lon = Number(cfg.lon ?? state.lon);
+      if (Number.isFinite(Number(cfg.headingDeg))) {
+        state.headingDeg = Number(cfg.headingDeg);
+      }
+      if (Number.isFinite(Number(cfg.pitchDeg))) {
+        state.pitchDeg = Number(cfg.pitchDeg);
+      }
+      if (typeof cfg.bortle === 'string') {
+        state.bortle = cfg.bortle;
+      }
+      if (Number.isFinite(Number(cfg.population))) {
+        state.population = Number(cfg.population);
+      }
+      if (typeof cfg.glassWeatherFx === 'boolean') {
+        state.glassWeatherFx = cfg.glassWeatherFx;
+      }
+      if (Number.isFinite(Number(cfg.glassOpacity))) {
+        state.glassOpacity = Number(cfg.glassOpacity);
+      }
+      if (Number.isFinite(Number(cfg.glassBlur))) {
+        state.glassBlur = Number(cfg.glassBlur);
+      }
+      if (typeof cfg.ecoMode === 'boolean') {
+        state.ecoMode = cfg.ecoMode;
+      }
+      if (typeof cfg.showConstellations === 'boolean') {
+        state.showConstellations = cfg.showConstellations;
+      }
+      if (typeof cfg.showQuota === 'boolean') {
+        state.showQuota = cfg.showQuota;
+      }
+      if (typeof cfg.lang === 'string') {
+        state.lang = setLang(cfg.lang);
+      }
+    }
+
     async function loadInitialConfig() {
+      if (IS_STATIC_DEMO) {
+        let saved = null;
+        try {
+          const raw = localStorage.getItem(DEMO_CONFIG_KEY);
+          if (raw) saved = JSON.parse(raw);
+        } catch {}
+        if (saved) {
+          applyConfigSnapshot(saved);
+        } else {
+          const def =
+            state.lang === 'zh'
+              ? { city: '杭州', lat: 30.2741, lon: 120.1551, population: 11936010, bortle: 'auto' }
+              : state.lang === 'ja'
+                ? { city: '東京', lat: 35.6762, lon: 139.6503, population: 13960000, bortle: 'auto' }
+                : { city: 'Tokyo', lat: 35.6762, lon: 139.6503, population: 13960000, bortle: 'auto' };
+          applyConfigSnapshot(def);
+        }
+        applyStaticI18n();
+        renderControls();
+        updateScene();
+        return;
+      }
       try {
         const res = await fetch('/api/config');
         if (!res.ok) return;
         const data = await res.json();
         if (data && data.config) {
-          state.city = data.config.city || state.city;
-          state.lat = Number(data.config.lat ?? state.lat);
-          state.lon = Number(data.config.lon ?? state.lon);
-          if (Number.isFinite(Number(data.config.headingDeg))) {
-            state.headingDeg = Number(data.config.headingDeg);
-          }
-          if (Number.isFinite(Number(data.config.pitchDeg))) {
-            state.pitchDeg = Number(data.config.pitchDeg);
-          }
-          if (typeof data.config.bortle === 'string') {
-            state.bortle = data.config.bortle;
-          }
-          if (Number.isFinite(Number(data.config.population))) {
-            state.population = Number(data.config.population);
-          }
-          if (typeof data.config.glassWeatherFx === 'boolean') {
-            state.glassWeatherFx = data.config.glassWeatherFx;
-          }
-          if (Number.isFinite(Number(data.config.glassOpacity))) {
-            state.glassOpacity = Number(data.config.glassOpacity);
-          }
-          if (Number.isFinite(Number(data.config.glassBlur))) {
-            state.glassBlur = Number(data.config.glassBlur);
-          }
-          if (typeof data.config.ecoMode === 'boolean') {
-            state.ecoMode = data.config.ecoMode;
-          }
-          if (typeof data.config.showConstellations === 'boolean') {
-            state.showConstellations = data.config.showConstellations;
-          }
-          if (typeof data.config.showQuota === 'boolean') {
-            state.showQuota = data.config.showQuota;
-          }
-          if (typeof data.config.lang === 'string') {
-            state.lang = setLang(data.config.lang);
-          }
+          applyConfigSnapshot(data.config);
           applyStaticI18n();
           renderControls();
           updateScene();
@@ -1024,6 +1102,34 @@
     }
 
     async function refreshLiveState() {
+      if (IS_STATIC_DEMO) {
+        try {
+          const { fetchWeather, fetchComets } = await getDemoModules();
+          const [weather, comets] = await Promise.all([
+            fetchWeather(state.lat, state.lon, state.lang),
+            fetchComets(state.lat, state.lon, {
+              headingDeg: state.headingDeg,
+              pitchDeg: state.pitchDeg,
+              lang: state.lang,
+              utcMs: Date.now()
+            })
+          ]);
+          if (weather) {
+            state.liveWeather = weather;
+            if (typeof weather.tzOffsetMinutes === 'number') {
+              state.tzOffsetMinutes = weather.tzOffsetMinutes;
+            }
+          }
+          state.liveAurora = { kp: 2.3, probability: 0, source: 'demo' };
+          if (comets) {
+            state.liveComets = comets;
+          }
+          updateScene();
+        } catch {
+          // Ignore transient static demo errors
+        }
+        return;
+      }
       try {
         const res = await fetch(
           `/api/state?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&city=${encodeURIComponent(state.city)}&heading=${Math.round(state.headingDeg)}&pitch=${Math.round(state.pitchDeg)}&bortle=${encodeURIComponent(state.bortle)}&pop=${Math.round(state.population || 0)}&lang=${encodeURIComponent(state.lang)}`
@@ -1061,18 +1167,43 @@
       state.simCometsKey = key;
       state.simComets = null;
       if (state.simCometsTimer) clearTimeout(state.simCometsTimer);
+      if (IS_STATIC_DEMO) {
+        state.simCometsTimer = setTimeout(async () => {
+          try {
+            const { fetchComets } = await getDemoModules();
+            const data = await fetchComets(state.lat, state.lon, {
+              headingDeg: state.headingDeg,
+              pitchDeg: state.pitchDeg,
+              lang: state.lang,
+              utcMs: date.getTime(),
+              sunX: astro.sunX,
+              sunY: astro.sunY
+            });
+            if (state.mode === 'sim' && state.simCometsKey === key) {
+              state.simComets = data;
+              updateScene();
+            }
+          } catch {
+            if (state.simCometsKey === key) state.simCometsKey = '';
+          }
+        }, 120);
+        return;
+      }
       const url = `/api/comets?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&heading=${Math.round(state.headingDeg)}&pitch=${Math.round(state.pitchDeg)}&lang=${encodeURIComponent(state.lang)}&utcMs=${encodeURIComponent(date.getTime())}&sunX=${encodeURIComponent(astro.sunX.toFixed(4))}&sunY=${encodeURIComponent(astro.sunY.toFixed(4))}`;
       state.simCometsTimer = setTimeout(async () => {
         try {
           const res = await fetch(url);
-          if (!res.ok) return;
+          if (!res.ok) {
+            if (state.simCometsKey === key) state.simCometsKey = '';
+            return;
+          }
           const data = await res.json();
           if (state.mode === 'sim' && state.simCometsKey === key) {
             state.simComets = data;
             updateScene();
           }
         } catch {
-          // Ignore transient simulation comet errors
+          if (state.simCometsKey === key) state.simCometsKey = '';
         }
       }, 180);
     }
@@ -1268,9 +1399,15 @@
       if (!q) return;
       const box = document.getElementById('search-results');
       try {
-        const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(state.lang)}`);
-        const data = await res.json();
-        const list = data.results || [];
+        let list = [];
+        if (IS_STATIC_DEMO) {
+          const { searchCity } = await getDemoModules();
+          list = await searchCity(q, state.lang);
+        } else {
+          const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}&lang=${encodeURIComponent(state.lang)}`);
+          const data = await res.json();
+          list = data.results || [];
+        }
         box.innerHTML = '';
         if (!list.length) {
           box.innerHTML = `<div style="padding:6px 10px; font-size:12px;">${t('searchNotFound', null, state.lang)}</div>`;
@@ -1632,6 +1769,10 @@
       btn.textContent = t('geoLocating', null, state.lang);
 
       const fallbackIpDetect = async () => {
+        if (IS_STATIC_DEMO) {
+          btn.textContent = t('geoBtn', null, state.lang);
+          return;
+        }
         try {
           const res = await fetch(`/api/detect-location?lang=${encodeURIComponent(state.lang)}`, { method: 'POST' });
           const data = await res.json();
@@ -1657,8 +1798,18 @@
           try {
             const lat = pos.coords.latitude;
             const lon = pos.coords.longitude;
-            const res = await fetch(`/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&lang=${encodeURIComponent(state.lang)}`);
-            const place = await res.json();
+            let place = {};
+            if (IS_STATIC_DEMO) {
+              const res = await fetch(
+                `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${encodeURIComponent(lat)}&longitude=${encodeURIComponent(lon)}&localityLanguage=${encodeURIComponent(state.lang)}`
+              );
+              const geo = await res.json();
+              const city = geo.city || geo.locality || geo.principalSubdivision || '';
+              place = { resolved: Boolean(city), city };
+            } else {
+              const res = await fetch(`/api/reverse-geocode?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}&lang=${encodeURIComponent(state.lang)}`);
+              place = await res.json();
+            }
             const movedFar = haversineDistKm(state.lat, state.lon, lat, lon) > 55;
             if (place.resolved && place.city && !isCoordLabel(place.city)) {
               state.city = place.city;
@@ -1721,7 +1872,7 @@
     }, 30000);
     setInterval(refreshLiveState, 5 * 60 * 1000);
   </script>
-  <script type="module" src="/antigravity-panel.js"></script>
+  <script type="module" src="./antigravity-panel.js"></script>
 </body>
 </html>
 

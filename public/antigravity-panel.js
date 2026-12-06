@@ -1,9 +1,17 @@
-import { getLang, t } from '/i18n.js';
+import { getLang, t } from './i18n.js';
 
 const area = document.querySelector('#ag-controls');
-const button = area.querySelector('button');
-const preset = area.querySelector('select');
-const output = area.querySelector('output');
+const IS_STATIC_DEMO =
+  new URLSearchParams(location.search).get('demo') === '1' ||
+  (location.hostname !== '127.0.0.1' && location.hostname !== 'localhost');
+
+if (IS_STATIC_DEMO && area) {
+  area.style.display = 'none';
+}
+
+const button = area?.querySelector('button');
+const preset = area?.querySelector('select');
+const output = area?.querySelector('output');
 let installation = 'ready';
 let timer;
 let lastStatus = null;
@@ -75,42 +83,44 @@ function showError(error) {
   output.textContent = error.message;
 }
 
-window.addEventListener('skyglass:langchange', () => {
-  renderStatus();
-  if (lastErrorKey) {
-    output.textContent = t('agNoResponse', { action: t(lastErrorKey, null, getLang()) }, getLang());
-  }
-});
-
-button.onclick = async () => {
-  button.disabled = true;
-  clearTimeout(timer);
-  try {
-    await inspect();
-    if (installation !== 'ready') {
-      if (!confirm(t('agConfirmInstall', null, getLang()))) return;
-      lastStatus = null;
-      output.textContent = t('agInstalling', null, getLang());
-      await api('install', {});
-      await inspect();
-      if (installation !== 'ready') throw Error(t('agInstallRetry', null, getLang()));
+if (!IS_STATIC_DEMO && area && button && preset && output) {
+  window.addEventListener('skyglass:langchange', () => {
+    renderStatus();
+    if (lastErrorKey) {
+      output.textContent = t('agNoResponse', { action: t(lastErrorKey, null, getLang()) }, getLang());
     }
-    const next = await api('apply', { enabled: preset.value !== 'off', palette: preset.value === 'off' ? 'auto' : preset.value });
-    await track(next.revision);
+  });
+
+  button.onclick = async () => {
+    button.disabled = true;
+    clearTimeout(timer);
+    try {
+      await inspect();
+      if (installation !== 'ready') {
+        if (!confirm(t('agConfirmInstall', null, getLang()))) return;
+        lastStatus = null;
+        output.textContent = t('agInstalling', null, getLang());
+        await api('install', {});
+        await inspect();
+        if (installation !== 'ready') throw Error(t('agInstallRetry', null, getLang()));
+      }
+      const next = await api('apply', { enabled: preset.value !== 'off', palette: preset.value === 'off' ? 'auto' : preset.value });
+      await track(next.revision);
+    } catch (e) {
+      showError(e);
+    } finally {
+      button.disabled = false;
+    }
+  };
+
+  try {
+    const status = await api('status');
+    preset.value = status.settings.enabled ? status.settings.palette : 'off';
+    await inspect();
+    if (status.settings.revision) await track(status.settings.revision);
   } catch (e) {
     showError(e);
   } finally {
     button.disabled = false;
   }
-};
-
-try {
-  const status = await api('status');
-  preset.value = status.settings.enabled ? status.settings.palette : 'off';
-  await inspect();
-  if (status.settings.revision) await track(status.settings.revision);
-} catch (e) {
-  showError(e);
-} finally {
-  button.disabled = false;
 }

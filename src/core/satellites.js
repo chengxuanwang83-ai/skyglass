@@ -244,6 +244,10 @@ async function refreshSatellites() {
   return cachedOmm;
 }
 
+export async function prefetchSatellites() {
+  return refreshSatellites();
+}
+
 export async function fetchSatellites(lat = 39.9042, lon = 116.4074, {
   headingDeg = 180,
   pitchDeg = 32,

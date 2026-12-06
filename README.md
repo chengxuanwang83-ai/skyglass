@@ -1,8 +1,10 @@
 # SkyGlass
 
+[![CI](https://github.com/chengxuanwang83-ai/skyglass/actions/workflows/ci.yml/badge.svg)](https://github.com/chengxuanwang83-ai/skyglass/actions/workflows/ci.yml)
+
 **SkyGlass** is a zero-dependency local atmospheric sky, real-time astronomy, and luminance-adaptive frosted-glass UI engine built for AI desktop workspaces.
 
-English | [简体中文](README.zh-CN.md)
+**[Try Online Live Demo →](https://chengxuanwang83-ai.github.io/skyglass/)** · English | [简体中文](README.zh-CN.md)
 
 ## Previews
 

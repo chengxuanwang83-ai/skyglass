@@ -1,8 +1,10 @@
 # SkyGlass 天景引擎
 
+[![CI](https://github.com/chengxuanwang83-ai/skyglass/actions/workflows/ci.yml/badge.svg)](https://github.com/chengxuanwang83-ai/skyglass/actions/workflows/ci.yml)
+
 **SkyGlass** 是一个零外部依赖的本地实时天景、天文气象与自适应磨砂玻璃 UI 引擎，面向 AI 桌面工作区打造。
 
-[English](README.md) | 简体中文
+**[在线体验 Live Demo →](https://chengxuanwang83-ai.github.io/skyglass/)** · [English](README.md) | 简体中文
 
 ## 效果预览
 

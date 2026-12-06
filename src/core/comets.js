@@ -1,10 +1,11 @@
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const FAILURE_COOLDOWN_MS = 10 * 60 * 1000;
 const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 const GAUSS_K = 0.01720209895;
 
 // Verified bright / notable periodic & upcoming 2026-2028 comets fallback (MPC elements 2026-12-05)
-const FALLBACK_COMETS = [
+export const FALLBACK_COMETS = [
   { id: '2P', name: '2P/Encke', names: { zh: '2P/恩克彗星', en: '2P/Encke', ja: '2P/エンケ彗星' }, tpJd: 2461446.7274, q: 0.338586, e: 0.847330, w: 187.2884, om: 334.0197, inc: 11.3479, H: 11.5, G: 4.0 },
   { id: '10P', name: '10P/Tempel 2', names: { zh: '10P/坦普尔2号彗星', en: '10P/Tempel 2', ja: '10P/テンペル第2彗星' }, tpJd: 2461254.5982, q: 1.417702, e: 0.537428, w: 195.4560, om: 117.7967, inc: 12.0271, H: 13.1, G: 4.0 },
   { id: '45P', name: '45P/Honda-Mrkos-Pajdusakova', names: { zh: '45P/本田彗星', en: '45P/Honda-Mrkos-P.', ja: '45P/本田・ムルコス・パイドゥシャーコヴァー彗星' }, tpJd: 2461649.3010, q: 0.558383, e: 0.817341, w: 327.9638, om: 87.6667, inc: 4.3236, H: 13.5, G: 8.0 },
@@ -13,9 +14,19 @@ const FALLBACK_COMETS = [
 
 let cachedComets = {
   fetchedAt: 0,
+  lastAttemptAt: 0,
   source: 'fallback',
   items: FALLBACK_COMETS
 };
+
+export function resetCometCacheForTest() {
+  cachedComets = {
+    fetchedAt: 0,
+    lastAttemptAt: 0,
+    source: 'fallback',
+    items: FALLBACK_COMETS
+  };
+}
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -25,7 +36,7 @@ function normDeg(d) {
   return ((d % 360) + 360) % 360;
 }
 
-function ymdToJd(year, month, dayFloat) {
+export function ymdToJd(year, month, dayFloat) {
   let y = year;
   let m = month;
   if (m <= 2) {
@@ -72,11 +83,18 @@ function parseMpcComets(text) {
   return out;
 }
 
-async function refreshComets() {
+export async function refreshComets() {
   const now = Date.now();
-  if (now - cachedComets.fetchedAt < CACHE_TTL_MS && cachedComets.source === 'mpc') {
+  if (typeof window !== 'undefined') {
     return cachedComets;
   }
+  if (cachedComets.source === 'mpc' && now - cachedComets.fetchedAt < CACHE_TTL_MS) {
+    return cachedComets;
+  }
+  if (cachedComets.source !== 'mpc' && cachedComets.lastAttemptAt > 0 && now - cachedComets.lastAttemptAt < FAILURE_COOLDOWN_MS) {
+    return cachedComets;
+  }
+  cachedComets.lastAttemptAt = now;
 
   try {
     const res = await fetch('https://astro.vanbuitenen.nl/cometelements?format=mpc', {
@@ -87,19 +105,18 @@ async function refreshComets() {
       const text = await res.text();
       const parsed = parseMpcComets(text);
       if (parsed.length > 0) {
-        cachedComets = { fetchedAt: now, source: 'mpc', items: parsed };
+        cachedComets = { fetchedAt: now, lastAttemptAt: now, source: 'mpc', items: parsed };
         return cachedComets;
       }
     }
   } catch {
-    // Keep fallback
+    // Keep fallback with failure cooldown
   }
 
-  cachedComets.fetchedAt = now;
   return cachedComets;
 }
 
-function earthHeliocentric(jd) {
+export function earthHeliocentric(jd) {
   const d = jd - 2451545.0;
   const M = normDeg(357.529 + 0.98560028 * d) * DEG_TO_RAD;
   const L = normDeg(280.466 + 0.98564736 * d) * DEG_TO_RAD;
@@ -110,7 +127,7 @@ function earthHeliocentric(jd) {
   return [-r * Math.cos(lamJ2000), -r * Math.sin(lamJ2000), 0];
 }
 
-function cometHeliocentric(c, jd) {
+export function cometHeliocentric(c, jd) {
   const dt = jd - c.tpJd;
   const q = Math.max(0.05, c.q);
   const e = c.e;
