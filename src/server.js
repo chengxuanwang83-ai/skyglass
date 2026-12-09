@@ -279,7 +279,7 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
         constellParam !== null ? constellParam === '1' || constellParam === 'true' : Boolean(activeConfig.showConstellations);
 
       const weatherPromise = fetchWeather(safeLat, safeLon, lang);
-      const [weather, aurora, meteors, comets] = await Promise.all([
+      const [weather, aurora, meteors, comets, prefetchedOmm] = await Promise.all([
         weatherPromise,
         fetchAurora(safeLat, safeLon, lang),
         fetchLiveMeteors(safeLat, safeLon, lang),
@@ -305,7 +305,8 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
         headingDeg,
         pitchDeg,
         tzOffsetMinutes: weather.tzOffsetMinutes,
-        lang
+        lang,
+        ommState: prefetchedOmm
       });
       if (Array.isArray(comets?.visible)) {
         for (const c of comets.visible) {

@@ -162,6 +162,60 @@ function mount() {
     };
     const stopSelAncestorRe = "body, #root, #app, main, .agy-shell, .agy-inset-shell, [data-message-id], [data-main-content-body]";
     const selLabelRe = /^\s*(quote|side question|引用|侧边提问)(\s+(ctrl|cmd|⌘)\+[a-z])?\s*$/i;
+    const submitBtnRe = /^(submit|提交)(\s|↵|$)/i;
+    const skipBtnRe = /^(skip|跳过)$/i;
+    const pagerLabelRe = /\b\d+\s*\/\s*\d+\b/;
+    const isLightBg = cs => {
+      const m = String(cs?.backgroundColor || "").match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?/i);
+      if (!m) return false;
+      const a = m[4] === undefined ? 1 : Number(m[4]);
+      return a > 0.35 && Number(m[1]) > 205 && Number(m[2]) > 205 && Number(m[3]) > 205;
+    };
+    const tagQuestionCards = () => {
+      if (!document.body) return;
+      const visited = new Set();
+      for (const btn of document.body.querySelectorAll('button, [role="button"]')) {
+        if (btn.closest('.bg-sidebar, #sg-weather, .settings-modal-container, [data-testid="pane-titlebar-toolbar"]')) continue;
+        const txt = (btn.textContent || "").replace(/\s+/g, " ").trim();
+        if (!txt || (!submitBtnRe.test(txt) && !skipBtnRe.test(txt))) continue;
+        let cardEl = null;
+        let cur = btn.parentElement;
+        for (let d = 0; cur && d < 7; d++, cur = cur.parentElement) {
+          if (cur.matches(stopSelAncestorRe)) break;
+          const r = cur.getBoundingClientRect();
+          if (r.width < 220 || r.width > 1280 || r.height < 80 || r.height > 720) continue;
+          const cardText = (cur.textContent || "").replace(/\s+/g, " ");
+          const btns = cur.querySelectorAll('button, [role="button"]');
+          let hasSubmit = false;
+          let hasSkip = false;
+          for (const b of btns) {
+            const bt = (b.textContent || "").replace(/\s+/g, " ").trim();
+            if (submitBtnRe.test(bt)) hasSubmit = true;
+            else if (skipBtnRe.test(bt)) hasSkip = true;
+          }
+          const hasSignal = (hasSubmit && hasSkip) || (hasSubmit && (pagerLabelRe.test(cardText) || /Other \(write your answer\)|其他（请填写|自定义回复/.test(cardText)));
+          if (!hasSignal) continue;
+          const cs = getComputedStyle(cur);
+          const hasSurface = (cs.backgroundColor && cs.backgroundColor !== "transparent" && cs.backgroundColor !== "rgba(0, 0, 0, 0)") ||
+            cs.boxShadow !== "none" ||
+            cur.matches('.surface-opaque, .surface-composer, .rounded-xl, .rounded-2xl, .rounded-lg, [role="dialog"]');
+          if (hasSurface) cardEl = cur;
+        }
+        if (!cardEl || visited.has(cardEl)) continue;
+        visited.add(cardEl);
+        setRole(cardEl, "question-card");
+        for (const b of cardEl.querySelectorAll('button, [role="button"]')) {
+          const bt = (b.textContent || "").replace(/\s+/g, " ").trim();
+          if (submitBtnRe.test(bt)) setRole(b, "question-submit");
+          else if (skipBtnRe.test(bt)) setRole(b, "question-skip");
+        }
+        for (const el of cardEl.querySelectorAll("*")) {
+          if (el.closest('[data-sg-role="question-submit"]')) continue;
+          if (el.dataset.sgRole) continue;
+          if (isLightBg(getComputedStyle(el))) setRole(el, "question-surface");
+        }
+      }
+    };
     const tagSelectionPopovers = () => {
       if (!document.body) return;
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -209,6 +263,7 @@ function mount() {
         }
       }
       tagSelectionPopovers();
+      tagQuestionCards();
       const settings = document.querySelector(".settings-modal-container");
       if (settings) {
         for (const el of settings.querySelectorAll('button, a, [role="button"]')) {

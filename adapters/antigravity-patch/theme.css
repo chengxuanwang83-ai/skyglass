@@ -363,6 +363,11 @@ html[data-sg-sky] .agy-shell > :has([data-testid="title-menu-bar"]) {
   background-color:var(--sg-glass-bar) !important;
   backdrop-filter:blur(14px) saturate(125%);
   color:var(--sg-ink);
+  position:relative;
+  z-index:60;
+}
+html[data-sg-sky] .agy-shell > :has([data-testid="title-menu-bar"] [data-testid="title-menu-bar-option"]) {
+  z-index:90;
 }
 html[data-sg-sky] .text-sidebar-muted {color:var(--sg-secondary-ink);}
 html[data-sg-sky] [data-testid="settings-sidebar"] .sticky:has([data-testid="settings-search-input"]) {
@@ -426,6 +431,49 @@ html[data-sg-sky] [data-sg-role="selection-bar"] :is(kbd,.opacity-50,.text-muted
 }
 html[data-sg-sky] [data-sg-role="selection-btn"] :is(span,svg) {
   color:var(--sg-ink) !important;
+}
+
+/* Interactive ask_question multiple-choice cards & main-pane opaque surfaces */
+html[data-sg-sky] [data-sg-role="question-card"],
+html[data-sg-sky] [data-main-content-body] .surface-opaque {
+  background:var(--sg-floating) !important;
+  background-color:var(--sg-floating) !important;
+  color:var(--sg-ink) !important;
+  border-color:var(--sg-edge) !important;
+  backdrop-filter:blur(22px) saturate(135%) !important;
+  box-shadow:0 8px 28px rgb(6 14 34 / .28) !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] [data-sg-role="question-surface"] {
+  background:var(--sg-tint) !important;
+  background-color:var(--sg-tint) !important;
+  border-color:var(--sg-edge) !important;
+  color:var(--sg-ink) !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] :is(p,span,div,label,li,h1,h2,h3,h4,svg) {
+  color:inherit;
+}
+html[data-sg-sky] [data-sg-role="question-card"] :is(button,[role="button"],[role="option"],[role="radio"]):not([data-sg-role="question-submit"]) {
+  color:var(--sg-ink) !important;
+  border-color:var(--sg-edge) !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] :is(button,[role="button"],[role="option"],[role="radio"]):not([data-sg-role="question-submit"]):is(:hover,:focus-visible) {
+  background:var(--sg-hover-fill) !important;
+  background-color:var(--sg-hover-fill) !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] [data-sg-role="question-skip"] {
+  color:var(--sg-secondary-ink) !important;
+  background:transparent !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] [data-sg-role="question-submit"] {
+  color:#ffffff !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] :is(input,textarea) {
+  background:var(--sg-tint) !important;
+  color:var(--sg-ink) !important;
+  border-color:var(--sg-edge) !important;
+}
+html[data-sg-sky] [data-sg-role="question-card"] :is(input,textarea)::placeholder {
+  color:var(--sg-secondary-ink) !important;
 }
 
 /* Living Weather Glass FX (v0.2.3): photorealistic frosted window-pane rime texture */

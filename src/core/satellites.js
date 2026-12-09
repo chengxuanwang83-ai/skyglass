@@ -1,4 +1,5 @@
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const FAILURE_COOLDOWN_MS = 10 * 60 * 1000;
 const DEG_TO_RAD = Math.PI / 180;
 const RAD_TO_DEG = 180 / Math.PI;
 const EARTH_MU = 398600.4418;
@@ -61,9 +62,21 @@ const FALLBACK_OMM = {
 
 let cachedOmm = {
   fetchedAt: 0,
+  lastAttemptAt: 0,
   source: 'fallback',
   elements: { ...FALLBACK_OMM }
 };
+let inflightOmm = null;
+
+export function resetSatelliteCacheForTest() {
+  cachedOmm = {
+    fetchedAt: 0,
+    lastAttemptAt: 0,
+    source: 'fallback',
+    elements: { ...FALLBACK_OMM }
+  };
+  inflightOmm = null;
+}
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -208,40 +221,61 @@ function projectPoint(altDeg, azDeg, headingDeg, pitchDeg) {
 
 async function refreshSatellites() {
   const now = Date.now();
-  if (now - cachedOmm.fetchedAt < CACHE_TTL_MS && cachedOmm.source === 'celestrak') {
+  if (cachedOmm.source === 'celestrak' && now - cachedOmm.fetchedAt < CACHE_TTL_MS) {
     return cachedOmm;
   }
-
-  const next = { ...cachedOmm.elements };
-  let anyOk = false;
-  const results = await Promise.allSettled(
-    STATION_META.map(async (st) => {
-      const r = await fetch(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${st.noradId}&FORMAT=JSON`, {
-        signal: AbortSignal.timeout(5500),
-        headers: { 'User-Agent': 'SkyGlass/0.2' }
-      });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const arr = await r.json();
-      if (Array.isArray(arr) && arr[0]?.MEAN_MOTION) {
-        return { id: st.noradId, data: arr[0] };
-      }
-      throw new Error('Empty GP');
-    })
-  );
-
-  for (const res of results) {
-    if (res.status === 'fulfilled') {
-      next[res.value.id] = res.value.data;
-      anyOk = true;
-    }
+  if (cachedOmm.source !== 'celestrak' && cachedOmm.lastAttemptAt > 0 && now - cachedOmm.lastAttemptAt < FAILURE_COOLDOWN_MS) {
+    return cachedOmm;
+  }
+  if (inflightOmm) {
+    return inflightOmm;
   }
 
-  cachedOmm = {
-    fetchedAt: now,
-    source: anyOk ? 'celestrak' : cachedOmm.source,
-    elements: next
-  };
-  return cachedOmm;
+  cachedOmm.lastAttemptAt = now;
+  inflightOmm = (async () => {
+    const next = { ...cachedOmm.elements };
+    let anyOk = false;
+    const results = await Promise.allSettled(
+      STATION_META.map(async (st) => {
+        const r = await fetch(`https://celestrak.org/NORAD/elements/gp.php?CATNR=${st.noradId}&FORMAT=JSON`, {
+          signal: AbortSignal.timeout(3500),
+          headers: { 'User-Agent': 'SkyGlass/0.2' }
+        });
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        const arr = await r.json();
+        if (Array.isArray(arr) && arr[0]?.MEAN_MOTION) {
+          return { id: st.noradId, data: arr[0] };
+        }
+        throw new Error('Empty GP');
+      })
+    );
+
+    for (const res of results) {
+      if (res.status === 'fulfilled') {
+        next[res.value.id] = res.value.data;
+        anyOk = true;
+      }
+    }
+
+    if (anyOk) {
+      cachedOmm = {
+        fetchedAt: now,
+        lastAttemptAt: now,
+        source: 'celestrak',
+        elements: next
+      };
+    } else {
+      cachedOmm = {
+        ...cachedOmm,
+        lastAttemptAt: now
+      };
+    }
+    return cachedOmm;
+  })().finally(() => {
+    inflightOmm = null;
+  });
+
+  return inflightOmm;
 }
 
 export async function prefetchSatellites() {
@@ -253,10 +287,11 @@ export async function fetchSatellites(lat = 39.9042, lon = 116.4074, {
   pitchDeg = 32,
   tzOffsetMinutes = 480,
   lang = 'zh',
-  utcMs = Date.now()
+  utcMs = Date.now(),
+  ommState = null
 } = {}) {
   const l = lang === 'en' ? 'en' : lang === 'ja' ? 'ja' : 'zh';
-  const ommState = await refreshSatellites();
+  const resolvedOmm = ommState || (await refreshSatellites());
   const sunNow = sunEciApprox(utcMs);
   const obsNow = observerEciAndUp(lat, lon, utcMs);
   const obsAhead = observerEciAndUp(lat, lon, utcMs + 10000);
@@ -264,7 +299,7 @@ export async function fetchSatellites(lat = 39.9042, lon = 116.4074, {
 
   const visible = [];
   for (const st of STATION_META) {
-    const omm = ommState.elements[st.noradId];
+    const omm = resolvedOmm.elements[st.noradId];
     if (!omm) continue;
     const pos = propagateOmmEci(omm, utcMs);
     const posAhead = propagateOmmEci(omm, utcMs + 10000);
@@ -302,7 +337,7 @@ export async function fetchSatellites(lat = 39.9042, lon = 116.4074, {
     const sunT = sunEciApprox(tMs);
     const obsT = observerEciAndUp(lat, lon, tMs);
     for (const st of priorityStations) {
-      const omm = ommState.elements[st.noradId];
+      const omm = resolvedOmm.elements[st.noradId];
       if (!omm) continue;
       const posT = propagateOmmEci(omm, tMs);
       if (!posT) continue;
@@ -342,7 +377,7 @@ export async function fetchSatellites(lat = 39.9042, lon = 116.4074, {
   return {
     visible,
     nextPass,
-    source: ommState.source,
-    fetchedAt: new Date(ommState.fetchedAt).toISOString()
+    source: resolvedOmm.source,
+    fetchedAt: new Date(resolvedOmm.fetchedAt).toISOString()
   };
 }

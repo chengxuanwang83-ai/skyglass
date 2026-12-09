@@ -575,6 +575,7 @@
       showConstellations: false,
       simMonth: now.getMonth() + 1,
       simHour: now.getHours() + now.getMinutes() / 60,
+      simYear: null,
       simDay: null,
       simExactIso: null,
       simLunarAge: 14.5,
@@ -642,9 +643,17 @@
         const parsed = new Date(state.simExactIso);
         if (!Number.isNaN(parsed.getTime())) return parsed;
       }
-      const year = new Date().getFullYear();
-      const day = Number.isFinite(Number(state.simDay))
-        ? Number(state.simDay)
+      const year =
+        state.simYear !== null && state.simYear !== '' && Number.isFinite(Number(state.simYear))
+          ? Math.floor(Number(state.simYear))
+          : new Date().getFullYear();
+      const hasExplicitDay =
+        state.simDay !== null &&
+        state.simDay !== '' &&
+        Number.isFinite(Number(state.simDay)) &&
+        Number(state.simDay) >= 1;
+      const day = hasExplicitDay
+        ? Math.floor(Number(state.simDay))
         : state.effectOverride === 'meteor_shower'
           ? 14
           : 21;
@@ -1040,6 +1049,9 @@
       if (Number.isFinite(Number(cfg.population))) {
         state.population = Number(cfg.population);
       }
+      if (Number.isFinite(Number(cfg.tzOffsetMinutes))) {
+        state.tzOffsetMinutes = Number(cfg.tzOffsetMinutes);
+      }
       if (typeof cfg.glassWeatherFx === 'boolean') {
         state.glassWeatherFx = cfg.glassWeatherFx;
       }
@@ -1075,10 +1087,10 @@
         } else {
           const def =
             state.lang === 'zh'
-              ? { city: '杭州', lat: 30.2741, lon: 120.1551, population: 11936010, bortle: 'auto' }
+              ? { city: '杭州', lat: 30.2741, lon: 120.1551, tzOffsetMinutes: 480, population: 11936010, bortle: 'auto' }
               : state.lang === 'ja'
-                ? { city: '東京', lat: 35.6762, lon: 139.6503, population: 13960000, bortle: 'auto' }
-                : { city: 'Tokyo', lat: 35.6762, lon: 139.6503, population: 13960000, bortle: 'auto' };
+                ? { city: '東京', lat: 35.6762, lon: 139.6503, tzOffsetMinutes: 540, population: 13960000, bortle: 'auto' }
+                : { city: 'Tokyo', lat: 35.6762, lon: 139.6503, tzOffsetMinutes: 540, population: 13960000, bortle: 'auto' };
           applyConfigSnapshot(def);
         }
         applyStaticI18n();
@@ -1116,7 +1128,7 @@
           ]);
           if (weather) {
             state.liveWeather = weather;
-            if (typeof weather.tzOffsetMinutes === 'number') {
+            if (weather.source === 'open-meteo' && typeof weather.tzOffsetMinutes === 'number') {
               state.tzOffsetMinutes = weather.tzOffsetMinutes;
             }
           }
@@ -1138,7 +1150,7 @@
         const data = await res.json();
         if (data.weather) {
           state.liveWeather = data.weather;
-          if (typeof data.weather.tzOffsetMinutes === 'number') {
+          if (data.weather.source === 'open-meteo' && typeof data.weather.tzOffsetMinutes === 'number') {
             state.tzOffsetMinutes = data.weather.tzOffsetMinutes;
           }
         }
@@ -1247,6 +1259,7 @@
         (i) => {
           state.mode = i.id;
           state.simExactIso = null;
+          state.simYear = null;
           state.simDay = null;
           if (i.id === 'sim') {
             state.advancedOpen = true;
@@ -1305,6 +1318,7 @@
         (e) => {
           state.effectOverride = e.id;
           state.simExactIso = null;
+          state.simYear = null;
           state.simDay = null;
           if (e.id === '') {
             state.mode = 'live';
@@ -1423,6 +1437,7 @@
             state.city = item.name;
             state.lat = item.lat;
             state.lon = item.lon;
+            state.tzOffsetMinutes = Math.max(-720, Math.min(840, Math.round((Number(item.lon) || 0) / 15) * 60)) || 0;
             state.population = Number(item.population) || 0;
             box.style.display = 'none';
             renderControls();
@@ -1457,14 +1472,21 @@
 
     document.getElementById('month-slider').addEventListener('input', (e) => {
       state.simExactIso = null;
+      state.simYear = null;
       state.simDay = null;
       enterSim();
       state.simMonth = Number(e.target.value);
       updateScene();
     });
     document.getElementById('time-slider').addEventListener('input', (e) => {
-      state.simExactIso = null;
-      state.simDay = null;
+      if (state.simExactIso || state.mode === 'live') {
+        const prevDate = getActiveDate();
+        const prevLocal = new Date(prevDate.getTime() + state.tzOffsetMinutes * 60000);
+        state.simYear = prevLocal.getUTCFullYear();
+        state.simMonth = prevLocal.getUTCMonth() + 1;
+        state.simDay = prevLocal.getUTCDate();
+        state.simExactIso = null;
+      }
       enterSim();
       state.simHour = Number(e.target.value);
       updateScene();
@@ -1667,6 +1689,7 @@
       state.simCloud = 10;
       state.simPrecip = 0;
       state.simExactIso = target.peakIso;
+      state.simYear = localDt.getUTCFullYear();
       state.simMonth = localDt.getUTCMonth() + 1;
       state.simDay = localDt.getUTCDate();
       state.simHour = Number((localDt.getUTCHours() + localDt.getUTCMinutes() / 60).toFixed(2));
@@ -1688,6 +1711,7 @@
       state.simLunarAge = 1.5;
       state.bortle = 'dark';
       state.simExactIso = null;
+      state.simYear = localDt.getUTCFullYear();
       state.simMonth = localDt.getUTCMonth() + 1;
       state.simDay = localDt.getUTCDate();
       state.simHour = 23.0;

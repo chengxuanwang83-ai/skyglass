@@ -115,6 +115,22 @@ function localizeWeather(raw, lang = 'zh') {
   };
 }
 
+function estimateTzOffsetMinutes(lon) {
+  const val = Math.max(-720, Math.min(840, Math.round((Number(lon) || 0) / 15) * 60));
+  return val === 0 ? 0 : val;
+}
+
+function formatUtcZoneLabel(offsetMin) {
+  const h = Math.trunc(offsetMin / 60);
+  const m = Math.abs(offsetMin % 60);
+  const sign = offsetMin >= 0 ? '+' : '-';
+  return m ? `UTC${sign}${Math.abs(h)}:${String(m).padStart(2, '0')}` : `UTC${sign}${Math.abs(h)}`;
+}
+
+export function resetWeatherCacheForTest() {
+  weatherCache.clear();
+}
+
 export async function fetchWeather(lat = 39.9042, lon = 116.4074, lang = 'zh') {
   const l = pickLang(lang);
   const key = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
@@ -223,13 +239,18 @@ export async function fetchWeather(lat = 39.9042, lon = 116.4074, lang = 'zh') {
     weatherCache.set(key, { fetchedAt: Date.now(), data });
     return data;
   } catch (err) {
+    const stale = weatherCache.get(key)?.data;
+    const fallbackOffset = Number.isFinite(stale?.tzOffsetMinutes)
+      ? stale.tzOffsetMinutes
+      : estimateTzOffsetMinutes(lon);
+    const fallbackZone = stale?.timezone || formatUtcZoneLabel(fallbackOffset);
     return {
       source: 'fallback',
       error: err.message,
       lat: Number(lat),
       lon: Number(lon),
-      timezone: 'Asia/Shanghai',
-      tzOffsetMinutes: 480,
+      timezone: fallbackZone,
+      tzOffsetMinutes: fallbackOffset,
       temperature: 14,
       tempMax: 18,
       tempMin: 8,
