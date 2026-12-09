@@ -87,7 +87,7 @@ function mount() {
   button.type = "button";
   button.title = dict().title;
   const switchStyle = document.createElement("style");
-  switchStyle.textContent = "#sg-switch{position:fixed;right:145px;top:6px;z-index:9999;-webkit-app-region:no-drag;font:12px system-ui;color:CanvasText;background:rgba(255,255,255,.10);border:1px solid rgba(160,195,235,.28);backdrop-filter:blur(12px);border-radius:20px;padding:3px 10px;cursor:pointer}";
+  switchStyle.textContent = "#sg-switch{position:fixed;right:196px;top:6px;z-index:9999;-webkit-app-region:no-drag;font:12px system-ui;color:CanvasText;background:rgba(255,255,255,.10);border:1px solid rgba(160,195,235,.28);backdrop-filter:blur(12px);border-radius:20px;padding:3px 10px;cursor:pointer}";
   document.head.append(switchStyle);
   document.body.append(button);
   let teardown;
@@ -241,6 +241,51 @@ function mount() {
         }
       }
     };
+    const winCtrlMinRe = /(^|[-_\s])(minimize|最小化)($|[-_\s])/i;
+    const winCtrlMaxRe = /(^|[-_\s])(maximize|unmaximize|restore|最大化|还原|恢复|元に戻す)($|[-_\s])/i;
+    const winCtrlCloseRe = /(^|[-_\s])(close|关闭|閉じる)($|[-_\s])/i;
+    const tagWindowControls = () => {
+      if (!document.body) return;
+      for (const btn of document.body.querySelectorAll('button, a, [role="button"]')) {
+        if (btn.closest('#sg-switch, .bg-sidebar, [role="menu"], [role="dialog"], [role="tooltip"], [data-hover-card-popup]')) continue;
+        const r = btn.getBoundingClientRect();
+        if (r.width <= 0 || r.width > 96 || r.height <= 0 || r.height > 64 || r.top > 16 || r.bottom > 68 || r.right < window.innerWidth - 240) continue;
+        const label = [btn.getAttribute("aria-label"), btn.getAttribute("title"), btn.getAttribute("data-testid")].filter(Boolean).join(" ").trim();
+        if (!label) continue;
+        const isClose = winCtrlCloseRe.test(label);
+        if (!isClose && !winCtrlMinRe.test(label) && !winCtrlMaxRe.test(label)) continue;
+        setRole(btn, isClose ? "window-control-close" : "window-control");
+        let cur = btn.parentElement;
+        for (let d = 0; cur && d < 4; d++, cur = cur.parentElement) {
+          if (cur.matches("body, #root, #app, main, .agy-shell, .agy-inset-shell")) break;
+          const pr = cur.getBoundingClientRect();
+          if (pr.top <= 16 && pr.bottom <= 68 && pr.right >= window.innerWidth - 24 && pr.width <= 280) {
+            if (!cur.dataset.sgRole) setRole(cur, "window-controls-wrap");
+          } else {
+            break;
+          }
+        }
+      }
+      for (const el of document.body.querySelectorAll('header, header *, [data-testid*="window"], [class*="window-control"], [class*="titlebar"], body > div, #root > div, .agy-shell > div')) {
+        if (el.dataset.sgRole || el.closest('#sg-switch, .bg-sidebar, [role="menu"], [role="dialog"], [role="tooltip"], [data-hover-card-popup]')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.top <= 8 && r.bottom <= 64 && r.right >= window.innerWidth - 16 && r.width >= 48 && r.width <= 240 && r.height >= 16 && r.height <= 64 && isLightBg(getComputedStyle(el))) {
+          setRole(el, "window-controls-wrap");
+        }
+      }
+    };
+    const placeSwitch = () => {
+      let minLeft = Infinity;
+      for (const el of document.querySelectorAll('[data-testid="toggle-aux-sidebar"], [data-testid="toggle-maximize-pane"], [data-testid="pane-titlebar-toolbar"] button, [data-sg-role="window-control"], [data-sg-role="window-control-close"], [data-sg-role="window-controls-wrap"]')) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.top <= 52 && r.bottom >= 4 && r.right >= window.innerWidth - 360 && r.left >= window.innerWidth - 380) {
+          if (r.left < minLeft) minLeft = r.left;
+        }
+      }
+      if (Number.isFinite(minLeft)) {
+        button.style.right = Math.min(360, Math.max(145, Math.ceil(window.innerWidth - minLeft) + 10)) + "px";
+      }
+    };
     const tagChrome = () => {
       const sidebar = document.querySelector(".agy-shell .bg-sidebar");
       if (sidebar) {
@@ -264,6 +309,8 @@ function mount() {
       }
       tagSelectionPopovers();
       tagQuestionCards();
+      tagWindowControls();
+      placeSwitch();
       const settings = document.querySelector(".settings-modal-container");
       if (settings) {
         for (const el of settings.querySelectorAll('button, a, [role="button"]')) {
@@ -525,7 +572,7 @@ function mount() {
         w ? ld.high + " " + w.tempMax + "°   " + ld.low + " " + w.tempMin + "°" : ld.high + " —   " + ld.low + " —",
         ld.sunrise + " " + astro.sunriseText + "   " + ld.sunset + " " + astro.sunsetText,
         ld.moonAge + " " + astro.lunarAge.toFixed(1) + ld.dayUnit + " · " + astro.moonPhaseLabel,
-        ld.now + " " + stamp(Date.now())
+        ld.now + " " + (astro.localTimeText || stamp(Date.now()))
       ].join("\n");
     }
     let flight;
@@ -645,6 +692,7 @@ function mount() {
       root.style.removeProperty("--sg-mist-strength");
       root.style.removeProperty("--sg-mist-clear");
       syncCaption();
+      button.style.right = "";
       for (const node of document.querySelectorAll("[data-sg-role]")) delete node.dataset.sgRole;
       for (const node of [style, canvas, card, camHud, skyTip]) node.remove();
     };

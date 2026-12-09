@@ -6,13 +6,15 @@ function skyGlassSetCaption(options) {
   return skyGlassRefreshCaption();
 }
 function skyGlassRefreshCaption() {
-  if (!skyGlassHostCaption) return Promise.resolve();
-  const options = {...skyGlassHostCaption};
-  if (document.documentElement?.hasAttribute("data-sg-sky")) {
+  const active = Boolean(document.documentElement?.hasAttribute("data-sg-sky"));
+  if (!skyGlassHostCaption && !active) return Promise.resolve();
+  const options = skyGlassHostCaption ? {...skyGlassHostCaption} : {};
+  if (active) {
     const css = getComputedStyle(document.documentElement);
     const background = css.getPropertyValue("--sg-caption").trim();
     const foreground = css.getPropertyValue("--sg-ink").trim();
     if (background && foreground) Object.assign(options, {color:background, symbolColor:foreground});
+    else if (!skyGlassHostCaption) return Promise.resolve();
   }
   return electron_1.ipcRenderer.invoke("window:set-title-bar-overlay", options);
 }
