@@ -1033,6 +1033,22 @@ function wrapSolDistance(aDeg, bDeg) {
   return Math.abs(((aDeg - bDeg + 540) % 360) - 180);
 }
 
+function solveNextSolarLongitudeMs(startUtcMs, targetSolJ2000Deg) {
+  const startSol = computeSolarLongitudeJ2000Deg(startUtcMs);
+  const forwardSol = ((targetSolJ2000Deg - startSol) % 360 + 360) % 360;
+  let ms = startUtcMs + (forwardSol / 0.9856474) * 86400000;
+  for (let i = 0; i < 6; i++) {
+    const curSol = computeSolarLongitudeJ2000Deg(ms);
+    const errDeg = ((targetSolJ2000Deg - curSol + 540) % 360) - 180;
+    if (Math.abs(errDeg) < 0.00001) break;
+    const nextSol = computeSolarLongitudeJ2000Deg(ms + 3600000);
+    const degPerDay = (((nextSol - curSol + 540) % 360) - 180) * 24;
+    const rate = Number.isFinite(degPerDay) && degPerDay > 0.5 ? degPerDay : 0.9856474;
+    ms += (errDeg / rate) * 86400000;
+  }
+  return Math.round(ms / 60000) * 60000;
+}
+
 export function computeMeteorActivity({
   utcMs = Date.now(),
   lat = 39.9042,
@@ -1052,16 +1068,20 @@ export function computeMeteorActivity({
   for (const s of METEOR_SHOWERS) {
     if (s.zhrMax >= 18) {
       const forwardSol = ((s.solPeak - solarLonDeg) % 360 + 360) % 360;
-      const daysAway = Math.round(forwardSol / 0.9856);
-      if (forwardSol > 0.5 && daysAway < minNextDays) {
-        minNextDays = daysAway;
-        nextMajor = {
-          code: s.code,
-          name: getMeteorShowerName(s.code, l, s.name),
-          daysAway,
-          peakSolDeg: s.solPeak,
-          zhrMax: s.zhrMax
-        };
+      if (forwardSol > 0.5) {
+        const peakMs = solveNextSolarLongitudeMs(utcMs, s.solPeak);
+        const daysAway = Math.max(0, Math.round((peakMs - utcMs) / 86400000));
+        if (daysAway < minNextDays) {
+          minNextDays = daysAway;
+          nextMajor = {
+            code: s.code,
+            name: getMeteorShowerName(s.code, l, s.name),
+            daysAway,
+            peakIso: new Date(peakMs).toISOString(),
+            peakSolDeg: s.solPeak,
+            zhrMax: s.zhrMax
+          };
+        }
       }
     }
 

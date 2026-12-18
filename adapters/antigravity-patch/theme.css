@@ -84,20 +84,28 @@ html[data-sg-sky] body, html[data-sg-sky] body[data-agy-theme] {
 [data-sg-sky] #sg-switch:hover {
   background-color:var(--sg-btn-hover) !important;
 }
-html[data-sg-sky] body [data-sg-role="new-chat"] {
+html[data-sg-sky] body [data-sg-role="new-chat"],
+html[data-sg-sky] body .bg-sidebar .agy-sidebar-raised {
   background:var(--sg-btn-bg) !important;
+  background-color:var(--sg-btn-bg) !important;
   border:1px solid var(--sg-edge) !important;
   color:var(--sg-ink) !important;
   box-shadow:none !important;
   backdrop-filter:blur(12px);
 }
-html[data-sg-sky] body [data-sg-role="new-chat"] :is(span,svg,p,div) {
+html[data-sg-sky] body :is([data-sg-role="new-chat"], .bg-sidebar .agy-sidebar-raised) :is(span,svg,p,div) {
   color:var(--sg-ink) !important;
   background:transparent !important;
   box-shadow:none !important;
 }
-html[data-sg-sky] body [data-sg-role="new-chat"]:is(:hover,:focus-visible) {
+html[data-sg-sky] body :is([data-sg-role="new-chat"], .bg-sidebar .agy-sidebar-raised) kbd {
+  color:var(--sg-secondary-ink) !important;
+  background:var(--sg-tint) !important;
+  border-color:var(--sg-edge) !important;
+}
+html[data-sg-sky] body :is([data-sg-role="new-chat"], .bg-sidebar .agy-sidebar-raised):is(:hover,:focus-visible) {
   background:var(--sg-btn-hover) !important;
+  background-color:var(--sg-btn-hover) !important;
 }
 html[data-sg-sky] body [data-sg-role="new-chat-wrap"] {
   background:transparent !important;

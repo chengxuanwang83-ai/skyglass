@@ -4,6 +4,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fetchWeather, resetWeatherCacheForTest } from '../src/core/weather.js';
+import { computeMeteorActivity } from '../src/core/astronomy.js';
 import { SkyEngine } from '../public/sky-engine.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -227,4 +228,42 @@ test('SkyEngine hardens 2D canvas DPI transform against GPU/browser resets', asy
   } finally {
     globalThis.window = origWindow;
   }
+});
+
+test('Quadrantids meteor jump uses exact peakIso consistently from live Dec 18 and sim Dec 21', async () => {
+  const fromDec18 = computeMeteorActivity({
+    utcMs: Date.UTC(2026, 11, 18, 7, 0, 0),
+    lang: 'zh'
+  });
+  const fromDec21 = computeMeteorActivity({
+    utcMs: Date.UTC(2026, 11, 21, 15, 0, 0),
+    lang: 'zh'
+  });
+
+  assert.equal(fromDec18.nextMajor?.code, 'QUA');
+  assert.equal(fromDec21.nextMajor?.code, 'QUA');
+  assert.ok(fromDec18.nextMajor?.peakIso, 'expected nextMajor.peakIso');
+  assert.equal(fromDec18.nextMajor.peakIso, fromDec21.nextMajor.peakIso);
+
+  const peakMs = Date.parse(fromDec18.nextMajor.peakIso);
+  // Model Quadrantids peak solar longitude (283.2 J2000) falls on 2027-01-04 daytime CST (~04:41Z)
+  const expectedUtc = Date.UTC(2027, 0, 4, 4, 41, 0);
+  assert.ok(
+    Math.abs(peakMs - expectedUtc) <= 5 * 60 * 1000,
+    `expected QUA peak near 2027-01-04T04:41Z, got ${fromDec18.nextMajor.peakIso}`
+  );
+
+  // Verify the click handler in public/index.html jumps using target.peakIso instead of Date.now() + daysAway
+  const html = await fs.readFile(INDEX_HTML_PATH, 'utf8');
+  const meteorClickMatch = html.match(/document\.getElementById\('card-meteor-info'\)\.addEventListener\('click'[\s\S]*?\n\s{4}\}\);/);
+  assert.ok(meteorClickMatch, 'expected card-meteor-info click listener');
+  assert.ok(meteorClickMatch[0].includes('target?.peakIso'));
+  assert.equal(meteorClickMatch[0].includes('Date.now()'), false, 'must not add daysAway to Date.now()');
+  assert.ok(meteorClickMatch[0].includes('state.meteorNightPreview = true'));
+
+  // Simulate executing the local date logic with Beijing UTC+8 for both Dec 18 and Dec 21
+  const localPeak = new Date(peakMs + 480 * 60000);
+  assert.equal(localPeak.getUTCFullYear(), 2027);
+  assert.equal(localPeak.getUTCMonth() + 1, 1);
+  assert.equal(localPeak.getUTCDate(), 4);
 });

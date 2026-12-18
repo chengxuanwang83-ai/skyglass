@@ -600,6 +600,7 @@
       snowShedUntil: 0,
       lastEclipseTarget: null,
       lastMeteorTarget: null,
+      meteorNightPreview: false,
       liveWeather: {
         category: 'clear',
         label: '晴朗',
@@ -1055,9 +1056,10 @@
       document.getElementById('user-msg-body').textContent = demoThread.user;
       document.getElementById('ai-msg-body').textContent = demoThread.body;
 
+      const simStateText = t('aiStateSim', { month: formatMonth(state.simMonth, lang), time: astro.localTimeText, elev: astro.sunElevDeg.toFixed(1) }, lang);
       document.getElementById('ai-state-text').textContent =
         state.mode === 'sim'
-          ? t('aiStateSim', { month: formatMonth(state.simMonth, lang), time: astro.localTimeText, elev: astro.sunElevDeg.toFixed(1) }, lang)
+          ? (state.meteorNightPreview ? `${simStateText} · ${t('meteorNightPreview', null, lang)}` : simStateText)
           : t('aiStateLive', { time: astro.localTimeText, elev: astro.sunElevDeg.toFixed(1) }, lang);
     }
 
@@ -1348,6 +1350,7 @@
           state.simExactIso = null;
           state.simYear = null;
           state.simDay = null;
+          state.meteorNightPreview = false;
           if (i.id === 'sim') {
             state.advancedOpen = true;
             try { localStorage.setItem('skyglass.advOpen', '1'); } catch {}
@@ -1409,6 +1412,7 @@
           state.simExactIso = null;
           state.simYear = null;
           state.simDay = null;
+          state.meteorNightPreview = false;
           if (e.id === '') {
             state.mode = 'live';
             state.weatherOverride = 'live';
@@ -1571,6 +1575,7 @@
       state.simExactIso = null;
       state.simYear = null;
       state.simDay = null;
+      state.meteorNightPreview = false;
       enterSim();
       state.simMonth = Number(e.target.value);
       updateScene();
@@ -1584,6 +1589,7 @@
         state.simDay = prevLocal.getUTCDate();
         state.simExactIso = null;
       }
+      state.meteorNightPreview = false;
       enterSim();
       state.simHour = Number(e.target.value);
       updateScene();
@@ -1790,6 +1796,7 @@
       state.simMonth = localDt.getUTCMonth() + 1;
       state.simDay = localDt.getUTCDate();
       state.simHour = Number((localDt.getUTCHours() + localDt.getUTCMinutes() / 60).toFixed(2));
+      state.meteorNightPreview = false;
       if (target.kind === 'lunar') state.simLunarAge = 14.8;
       renderControls();
       updateScene();
@@ -1797,9 +1804,13 @@
 
     document.getElementById('card-meteor-info').addEventListener('click', () => {
       const target = state.lastMeteorTarget;
-      if (!target || !Number.isFinite(Number(target.daysAway))) return;
-      const jumpMs = Date.now() + Number(target.daysAway) * 86400000;
-      const localDt = new Date(jumpMs + getActiveTzOffsetMinutes(jumpMs) * 60000);
+      if (!target?.peakIso) return;
+      const peakDt = new Date(target.peakIso);
+      if (Number.isNaN(peakDt.getTime())) return;
+      const peakOff = getActiveTzOffsetMinutes(peakDt.getTime());
+      const localDt = new Date(peakDt.getTime() + peakOff * 60000);
+      const localHour = localDt.getUTCHours() + localDt.getUTCMinutes() / 60;
+      const isLocalNight = localHour >= 20 || localHour < 5;
       state.mode = 'sim';
       state.effectOverride = '';
       state.weatherOverride = 'clear';
@@ -1807,11 +1818,18 @@
       state.simPrecip = 0;
       state.simLunarAge = 1.5;
       state.bortle = 'dark';
-      state.simExactIso = null;
       state.simYear = localDt.getUTCFullYear();
       state.simMonth = localDt.getUTCMonth() + 1;
       state.simDay = localDt.getUTCDate();
-      state.simHour = 23.0;
+      if (isLocalNight) {
+        state.simExactIso = target.peakIso;
+        state.simHour = Number(localHour.toFixed(2));
+        state.meteorNightPreview = false;
+      } else {
+        state.simExactIso = null;
+        state.simHour = 23.0;
+        state.meteorNightPreview = true;
+      }
       renderControls();
       updateScene();
     });

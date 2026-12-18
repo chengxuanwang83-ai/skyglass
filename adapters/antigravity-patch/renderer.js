@@ -137,7 +137,7 @@ function mount() {
     const setRole = (el, role) => {
       if (el && el.dataset.sgRole !== role) el.dataset.sgRole = role;
     };
-    const newChatRe = /^(?:\+\s*)?(new conversation|新建对话|新对话)\b/i;
+    const newChatRe = /^(?:\+\s*)?(new conversation|新建对话|新对话)(?:\b|(?=[A-Z0-9⌘⌃⌥⇧])|$)/i;
     const navRe = /^(automations|plugins|settings|自动化|插件|设置)$/i;
     const disclosureRe = /^(show\s+(\d+\s+)?(more|less|all)|hide|显示全部|展开全部|展开更多|查看更多|收起)$/i;
     const selectionRe = /\b(quote|side question)\b|(引用|侧边提问)/i;
@@ -305,9 +305,12 @@ function mount() {
       if (sidebar) {
         for (const el of sidebar.querySelectorAll('button, a, [role="button"]')) {
           if (el.querySelector('button, a, [role="button"]')) continue;
-          const text = ((el.textContent || "").replace(/\s+/g, " ").trim()) || (el.getAttribute("aria-label") || "").trim();
-          if (!text) continue;
-          if (text.length <= 40 && newChatRe.test(text)) {
+          const rawText = (el.textContent || "").replace(/\s+/g, " ").trim();
+          const kbdText = el.querySelector("kbd")?.textContent?.trim();
+          const cleanText = kbdText && rawText.endsWith(kbdText) ? rawText.slice(0, -kbdText.length).trim() : rawText;
+          const text = cleanText || (el.getAttribute("aria-label") || "").trim();
+          if (!text && !el.classList.contains("agy-sidebar-raised")) continue;
+          if (el.classList.contains("agy-sidebar-raised") || (text.length <= 40 && newChatRe.test(text))) {
             setRole(el, "new-chat");
             const wrap = el.parentElement;
             if (wrap && !wrap.matches(".bg-sidebar") && wrap.childElementCount === 1) {
