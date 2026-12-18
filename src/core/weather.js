@@ -127,11 +127,40 @@ function formatUtcZoneLabel(offsetMin) {
   return m ? `UTC${sign}${Math.abs(h)}:${String(m).padStart(2, '0')}` : `UTC${sign}${Math.abs(h)}`;
 }
 
+export function resolveTimeZoneOffsetMinutes(timeZone, utcMs = Date.now()) {
+  if (!timeZone || typeof timeZone !== 'string') return null;
+  const tz = timeZone.trim();
+  if (!tz || /^UTC[+-]\d/i.test(tz)) return null;
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    }).formatToParts(new Date(utcMs));
+    const map = {};
+    for (const p of parts) {
+      if (p.type !== 'literal') map[p.type] = Number(p.value);
+    }
+    const hour = map.hour === 24 ? 0 : map.hour;
+    const asUtc = Date.UTC(map.year, map.month - 1, map.day, hour, map.minute, map.second);
+    const offsetMin = Math.round((asUtc - Math.floor(utcMs / 1000) * 1000) / 60000);
+    if (!Number.isFinite(offsetMin)) return null;
+    return offsetMin === 0 ? 0 : offsetMin;
+  } catch {
+    return null;
+  }
+}
+
 export function resetWeatherCacheForTest() {
   weatherCache.clear();
 }
 
-export async function fetchWeather(lat = 39.9042, lon = 116.4074, lang = 'zh') {
+export async function fetchWeather(lat = 39.9042, lon = 116.4074, lang = 'zh', preferredTimezone = '') {
   const l = pickLang(lang);
   const key = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
   const cached = weatherCache.get(key);
@@ -240,10 +269,14 @@ export async function fetchWeather(lat = 39.9042, lon = 116.4074, lang = 'zh') {
     return data;
   } catch (err) {
     const stale = weatherCache.get(key)?.data;
+    const preferredOffset = resolveTimeZoneOffsetMinutes(preferredTimezone);
     const fallbackOffset = Number.isFinite(stale?.tzOffsetMinutes)
       ? stale.tzOffsetMinutes
-      : estimateTzOffsetMinutes(lon);
-    const fallbackZone = stale?.timezone || formatUtcZoneLabel(fallbackOffset);
+      : preferredOffset !== null
+        ? preferredOffset
+        : estimateTzOffsetMinutes(lon);
+    const fallbackZone =
+      stale?.timezone || (preferredOffset !== null ? preferredTimezone.trim() : formatUtcZoneLabel(fallbackOffset));
     return {
       source: 'fallback',
       error: err.message,

@@ -1,4 +1,5 @@
 import { antigravityPanel } from './antigravity-panel.js';
+import { createAntigravityCdpManager } from './core/antigravity-cdp.js';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -17,6 +18,7 @@ import {
   detectLocationByIp,
   reverseGeocode,
   normalizeLang,
+  normalizeTimeZone,
   normalizePitchDeg,
   normalizeBortle,
   normalizeGlassOpacity,
@@ -158,6 +160,7 @@ function pruneStaleBridges(now = Date.now()) {
 
 export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
   let panelHandler = null;
+  const cdpManager = createAntigravityCdpManager({ rootDir: ROOT_DIR });
   const server = http.createServer(async (req, res) => {
     const activePort = server.address()?.port || port;
     if (!isAllowedLocalHost(req.headers.host, activePort)) {
@@ -189,7 +192,7 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
     try {
       if (pathname.startsWith('/api/antigravity/')) {
         if (!panelHandler) {
-          panelHandler = antigravityPanel(ROOT_DIR, activePort, sendJson, readJsonBody);
+          panelHandler = antigravityPanel(ROOT_DIR, activePort, sendJson, readJsonBody, cdpManager);
         }
         const action = pathname.slice('/api/antigravity/'.length);
         lastPanelActivityMs = Date.now();
@@ -278,7 +281,10 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
       const showConstellations =
         constellParam !== null ? constellParam === '1' || constellParam === 'true' : Boolean(activeConfig.showConstellations);
 
-      const weatherPromise = fetchWeather(safeLat, safeLon, lang);
+      const tzParam = normalizeTimeZone(url.searchParams.get('tz') || '');
+      const preferredTz =
+        tzParam || (distanceKm(activeConfig.lat, activeConfig.lon, safeLat, safeLon) <= 55 ? activeConfig.timezone : '');
+      const weatherPromise = fetchWeather(safeLat, safeLon, lang, preferredTz);
       const [weather, aurora, meteors, comets, prefetchedOmm] = await Promise.all([
         weatherPromise,
         fetchAurora(safeLat, safeLon, lang),
@@ -415,6 +421,9 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
       const next = { ...activeConfig };
       const targetLat = typeof body.lat === 'number' && Number.isFinite(body.lat) ? body.lat : activeConfig.lat;
       const targetLon = typeof body.lon === 'number' && Number.isFinite(body.lon) ? body.lon : activeConfig.lon;
+      const coordsChanged =
+        (typeof body.lat === 'number' && Number.isFinite(body.lat) && Math.abs(body.lat - activeConfig.lat) > 0.01) ||
+        (typeof body.lon === 'number' && Number.isFinite(body.lon) && Math.abs(body.lon - activeConfig.lon) > 0.01);
       if (typeof body.city === 'string' && body.city.trim()) {
         const candidateCity = body.city.trim();
         const keepNearbyValidCity =
@@ -431,6 +440,11 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
       }
       if (typeof body.lon === 'number' && Number.isFinite(body.lon)) {
         next.lon = body.lon;
+      }
+      if (typeof body.timezone === 'string') {
+        next.timezone = normalizeTimeZone(body.timezone);
+      } else if (coordsChanged) {
+        next.timezone = '';
       }
       if (typeof body.headingDeg === 'number' && Number.isFinite(body.headingDeg)) {
         next.headingDeg = Math.round(((body.headingDeg % 360) + 360) % 360);
@@ -511,8 +525,9 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
       const showConstellations =
         constellParam !== null ? constellParam === '1' || constellParam === 'true' : Boolean(activeConfig.showConstellations);
 
+      const backdropTz = distanceKm(activeConfig.lat, activeConfig.lon, lat, lon) <= 55 ? activeConfig.timezone : '';
       const [weather, aurora] = await Promise.all([
-        fetchWeather(lat, lon),
+        fetchWeather(lat, lon, 'zh', backdropTz),
         fetchAurora(lat, lon)
       ]);
       const overrideWeather = url.searchParams.get('weather');
@@ -544,7 +559,7 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
     if (req.method === 'GET' && pathname === '/adapters/cherry-studio/theme.css') {
       const lang = normalizeLang(url.searchParams.get('lang') || activeConfig.lang);
       const [weather, aurora] = await Promise.all([
-        fetchWeather(activeConfig.lat, activeConfig.lon, lang),
+        fetchWeather(activeConfig.lat, activeConfig.lon, lang, activeConfig.timezone),
         fetchAurora(activeConfig.lat, activeConfig.lon, lang)
       ]);
       const astronomy = computeAstronomy({
@@ -631,6 +646,8 @@ export function createSkyGlassServer({ port = PORT, host = HOST } = {}) {
     sendJson(res, 500, { error: err?.message || 'Internal Server Error' });
   }
   });
+  server.cdpManager = cdpManager;
+  server.on('close', () => cdpManager.stop());
   return server;
 }
 
@@ -679,6 +696,7 @@ if (isMain) {
     .catch(() => {})
     .finally(() => {
       server.listen(PORT, HOST, () => {
+        server.cdpManager?.start();
         console.log(`SkyGlass server listening on http://${HOST}:${PORT} (${activeConfig.city})`);
       });
     });

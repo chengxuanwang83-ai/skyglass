@@ -10,7 +10,8 @@
   "scripts": {
     "start": "node src/server.js",
     "test": "node --test",
-    "build:pages": "node scripts/build-pages.mjs"
+    "build:pages": "node scripts/build-pages.mjs",
+    "antigravity:cdp": "node adapters/antigravity-cdp/cli.mjs"
   },
   "repository": {
     "type": "git",

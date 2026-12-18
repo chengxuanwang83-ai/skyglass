@@ -1,4 +1,8 @@
-# SkyGlass · Antigravity Windows 桌面主题
+# SkyGlass · Antigravity Windows 桌面主题（旧版文件补丁）
+
+> **推荐替代方案：** 如果你希望不改动任何客户端文件、保留官方数字签名且跨 Windows / macOS / Linux 使用，请优先使用无改包方案 [`adapters/antigravity-cdp/`](../antigravity-cdp/README.md)。
+>
+> **风险提示：** 本目录方案会修改本地 `resources/app.asar`，从而改变官方文件与签名完整性。虽然 SkyGlass 仅作本地界面与背景渲染，不接触登录令牌或模型请求，仍建议充分知晓非官方客户端修改带来的服务条款风险，并随时可用 `uninstall.bat` 恢复原版。
 
 从完整 SkyGlass 仓库双击本目录的 install.bat，完成后打开 Antigravity。需要 Windows、Python 3.9 或更新版本。自定义安装位置可把 Antigravity.exe 拖到批处理文件上。安装和卸载会关闭对应客户端，请先保存正在编辑的内容。
 

@@ -9,15 +9,18 @@ if (IS_STATIC_DEMO && area) {
   area.style.display = 'none';
 }
 
-const button = area?.querySelector('button');
+const button = area?.querySelector('#ag-apply-btn') || area?.querySelector('button');
+const shortcutBtn = area?.querySelector('#ag-shortcut-btn');
 const preset = area?.querySelector('select');
 const output = area?.querySelector('output');
-let installation = 'ready';
+let installation = 'cdp-waiting';
 let timer;
 let lastStatus = null;
 let lastErrorKey = null;
 
 function buttonKeyFor(status) {
+  if (status === 'cdp-ready' || status === 'ready') return 'agBtnApply';
+  if (status === 'cdp-waiting') return 'agBtnCdpConnect';
   if (status === 'install') return 'agBtnInstall';
   if (status === 'update') return 'agBtnUpdate';
   return 'agBtnApply';
@@ -28,7 +31,8 @@ function renderStatus() {
   if (!lastStatus) return;
   if (lastStatus.applied) {
     const suffix = lastStatus.city ? ' · ' + lastStatus.city : ' · ' + t('agAppliedOriginal', null, getLang());
-    output.textContent = t('agApplied', null, getLang()) + suffix;
+    const modeTag = lastStatus.mode === 'cdp' ? ' · CDP' : '';
+    output.textContent = t('agApplied', null, getLang()) + suffix + modeTag;
   } else if (lastStatus.online !== undefined) {
     output.textContent = t(lastStatus.online ? 'agWaiting' : 'agNextOpen', null, getLang());
   }
@@ -47,7 +51,9 @@ async function api(action, data) {
       install: 'agActionInstall',
       apply: 'agActionApply',
       status: 'agActionStatus',
-      installation: 'agActionInspection'
+      installation: 'agActionInspection',
+      'cdp-sync': 'agActionCdpSync',
+      'cdp-shortcut': 'agActionShortcut'
     }[action] || 'agActionApply';
     lastStatus = null;
     lastErrorKey = labelKey;
@@ -60,8 +66,10 @@ async function api(action, data) {
 }
 
 async function inspect() {
-  installation = (await api('installation')).status;
+  const info = await api('installation');
+  installation = info.status;
   renderStatus();
+  return info;
 }
 
 async function track(revision) {
@@ -69,7 +77,11 @@ async function track(revision) {
   const status = await api('status');
   if (status.settings.revision !== revision) return;
   if (status.receipt?.revision === revision) {
-    lastStatus = { applied: true, city: status.receipt.city || '' };
+    lastStatus = {
+      applied: true,
+      city: status.receipt.city || '',
+      mode: status.cdp?.connected && !status.cdp?.skippedLegacy ? 'cdp' : 'patch'
+    };
     renderStatus();
     return;
   }
@@ -91,11 +103,45 @@ if (!IS_STATIC_DEMO && area && button && preset && output) {
     }
   });
 
+  if (shortcutBtn) {
+    shortcutBtn.onclick = async () => {
+      shortcutBtn.disabled = true;
+      try {
+        const res = await api('cdp-shortcut', {});
+        lastStatus = null;
+        output.textContent = t('agShortcutCreated', { path: res.shortcutPath || res.command || '' }, getLang());
+      } catch (e) {
+        showError(e);
+      } finally {
+        shortcutBtn.disabled = false;
+      }
+    };
+  }
+
   button.onclick = async () => {
     button.disabled = true;
     clearTimeout(timer);
     try {
-      await inspect();
+      const info = await inspect();
+      const applyData = { enabled: preset.value !== 'off', palette: preset.value === 'off' ? 'auto' : preset.value };
+      if (installation === 'cdp-ready') {
+        const next = await api('apply', applyData);
+        await api('cdp-sync', {}).catch(() => null);
+        await track(next.revision);
+        return;
+      }
+      if (installation === 'cdp-waiting') {
+        await api('cdp-sync', {}).catch(() => null);
+        const refreshed = await inspect();
+        const next = await api('apply', applyData);
+        if (refreshed.status === 'cdp-ready') {
+          await track(next.revision);
+        } else {
+          lastStatus = null;
+          output.textContent = t('agCdpWaitingHint', { port: refreshed.cdp?.port || 47922 }, getLang());
+        }
+        return;
+      }
       if (installation !== 'ready') {
         if (!confirm(t('agConfirmInstall', null, getLang()))) return;
         lastStatus = null;
@@ -104,7 +150,7 @@ if (!IS_STATIC_DEMO && area && button && preset && output) {
         await inspect();
         if (installation !== 'ready') throw Error(t('agInstallRetry', null, getLang()));
       }
-      const next = await api('apply', { enabled: preset.value !== 'off', palette: preset.value === 'off' ? 'auto' : preset.value });
+      const next = await api('apply', applyData);
       await track(next.revision);
     } catch (e) {
       showError(e);
@@ -116,8 +162,11 @@ if (!IS_STATIC_DEMO && area && button && preset && output) {
   try {
     const status = await api('status');
     preset.value = status.settings.enabled ? status.settings.palette : 'off';
-    await inspect();
+    const info = await inspect();
     if (status.settings.revision) await track(status.settings.revision);
+    else if (info.status === 'cdp-waiting') {
+      output.textContent = t('agCdpStandby', { port: info.cdp?.port || 47922 }, getLang());
+    }
   } catch (e) {
     showError(e);
   } finally {

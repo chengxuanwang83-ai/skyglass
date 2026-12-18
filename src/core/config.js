@@ -16,10 +16,22 @@ export function isCoordinateCity(str) {
   return /^\s*-?\d+(?:\.\d+)?\s*,\s*-?\d+(?:\.\d+)?\s*$/.test(String(str || ''));
 }
 
+export function normalizeTimeZone(val) {
+  const s = String(val || '').trim();
+  if (!s || /^UTC[+-]\d/i.test(s)) return '';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: s });
+    return s;
+  } catch {
+    return '';
+  }
+}
+
 export const DEFAULT_CONFIG = {
   city: '北京',
   lat: 39.9042,
   lon: 116.4074,
+  timezone: 'Asia/Shanghai',
   headingDeg: 180,
   pitchDeg: 32,
   bortle: 'auto',
@@ -171,6 +183,12 @@ export async function loadConfig(rootDir) {
       config: {
         ...DEFAULT_CONFIG,
         ...parsed,
+        timezone:
+          parsed.timezone === undefined
+            ? parsed.city === undefined && parsed.lat === undefined
+              ? DEFAULT_CONFIG.timezone
+              : ''
+            : normalizeTimeZone(parsed.timezone),
         headingDeg: normalizeHeadingDeg(parsed.headingDeg),
         pitchDeg: normalizePitchDeg(parsed.pitchDeg),
         bortle: normalizeBortle(parsed.bortle),
@@ -195,6 +213,7 @@ export async function saveConfig(rootDir, config) {
     city: String(config.city || DEFAULT_CONFIG.city),
     lat: Number(config.lat ?? DEFAULT_CONFIG.lat),
     lon: Number(config.lon ?? DEFAULT_CONFIG.lon),
+    timezone: normalizeTimeZone(config.timezone),
     headingDeg: normalizeHeadingDeg(config.headingDeg),
     pitchDeg: normalizePitchDeg(config.pitchDeg),
     bortle: normalizeBortle(config.bortle),
@@ -234,6 +253,7 @@ export async function detectLocationByIp(lang = 'zh') {
           city: data.city || data.region || data.country || fallbackLocationLabel(safeLang),
           lat: Number(data.latitude),
           lon: Number(data.longitude),
+          timezone: normalizeTimeZone(data.timezone?.id || data.timezone),
           locationSource: 'ip'
         };
       }
@@ -253,6 +273,7 @@ export async function detectLocationByIp(lang = 'zh') {
           city: data.city || data.regionName || data.country || fallbackLocationLabel(safeLang),
           lat: Number(data.lat),
           lon: Number(data.lon),
+          timezone: normalizeTimeZone(data.timezone),
           locationSource: 'ip'
         };
       }

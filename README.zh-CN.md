@@ -45,7 +45,8 @@ npm start
 | --- | --- | --- | --- | --- |
 | 浏览器预览与控制面板 | `public/` | Windows / macOS / Linux | 本地 HTTP（`127.0.0.1:47890`） | 完全无侵入，不修改任何客户端 |
 | Cherry Studio | [`adapters/cherry-studio/`](adapters/cherry-studio/README.md) | Windows / macOS / Linux | 一行自定义 CSS `@import` | 无侵入式接入，实时提供动态 SVG 天空背景与悬浮状态卡 |
-| Antigravity 桌面端 | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | 仅限 Windows | 可选本地 `resources/app.asar` 补丁 | 仅用 Python 3.9+ 标准库；安装前完整备份并做 SHA-256 校验，支持一键还原，右上角按钮可随时切换回原版界面。已在 Antigravity 2.36–2.38 验证；客户端官方更新后需重新应用补丁 |
+| Antigravity 桌面端（CDP 无改包版） | [`adapters/antigravity-cdp/`](adapters/antigravity-cdp/README.md) | Windows / macOS / Linux | 本机 Chrome DevTools Protocol（`127.0.0.1:47922`） | **推荐方案**：完全不改 `app.asar` 与客户端文件、保留官方签名、跨平台可用、更新不失效、支持免重启热更新 |
+| Antigravity 桌面端（旧版文件补丁） | [`adapters/antigravity-patch/`](adapters/antigravity-patch/README.md) | 仅限 Windows | 可选本地 `resources/app.asar` 补丁 | 保留兼容的旧方案；含 SHA-256 完整备份与一键还原（`uninstall.bat`），官方更新后需重打补丁 |
 | Antigravity 自动启停桥接 | [`adapters/antigravity-autostart/`](adapters/antigravity-autostart/README.md) | Windows（WMI）/ 跨平台 | 可选 MCP 插件 | 随 Antigravity 启动自动拉起本地引擎，退出后延时 120 秒关闭以免重打补丁中断 |
 
 ## 架构概览
@@ -55,6 +56,7 @@ npm start
 - `src/core/aurora.js`、`src/core/meteors.js`、`src/core/satellites.js` 与 `src/core/comets.js` — NOAA 实时极光、GMN 流星监测网、NASA 火流星、CelesTrak 空间站与 MPC 彗星数据源
 - `src/core/config.js` — 本地配置持久化与多源并发逆地理编码兜底
 - `src/core/backdrop-svg.js` — 为纯 CSS 适配客户端生成动态 SVG 天空背景与状态卡片
+- `src/core/cdp-client.js` 与 `src/core/antigravity-cdp.js` — 零依赖本机 WebSocket CDP 客户端、跨平台启动器与无改包热注入管理器
 - `src/server.js` — 仅监听 `127.0.0.1:47890` 的本地 HTTP 服务与生命周期管理
 - `public/` — Canvas 2D 天景渲染器（`sky-engine.js`）、磨砂玻璃样式变量（`glass.css`）、三语字典（`i18n.js`）与控制面板（`index.html`）
 
@@ -66,4 +68,6 @@ npm start
 
 ## 免责声明
 
-本项目以 [MIT License](LICENSE) 开源，为独立非官方定制工具。核心引擎、网页预览与 Cherry Studio CSS 样式完全不改动第三方客户端文件；`adapters/antigravity-patch/` 为可选的本地 Windows 客户端补丁，仅在本机修改 `resources/app.asar` 并保存可逐字节还原的原始备份。本仓库不包含或分发任何专有软件二进制文件，与 Google、OpenAI、Anthropic 及 Cherry Studio 均无官方关联。
+本项目以 [MIT License](LICENSE) 开源，为独立非官方定制工具。核心引擎、网页预览、Cherry Studio CSS 样式与 `adapters/antigravity-cdp/`（本机 CDP 运行时外观注入）均不修改任何第三方客户端安装包或磁盘文件。
+
+**关于旧版 `app.asar` 补丁（`adapters/antigravity-patch/`）的风险提示：** 修改本地 `resources/app.asar` 会变更官方程序文件并破坏客户端完整性校验与签名。虽然 SkyGlass 仅在本地渲染界面与玻璃外观、从不接触账号令牌或中转 API 请求，但第三方桌面软件的服务条款可能限制对客户端文件的修改。为降低条款与更新维护风险，推荐优先使用无改包的 `adapters/antigravity-cdp/` 方案，并随时可通过 `adapters/antigravity-patch/uninstall.bat` 无损恢复原版客户端。是否启用本地文件补丁由使用者自行判断并承担相应风险。本仓库不包含或分发任何专有软件二进制文件，与 Google、OpenAI、Anthropic 及 Cherry Studio 均无官方关联。

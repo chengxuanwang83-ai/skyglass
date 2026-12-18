@@ -75,10 +75,24 @@ const I18N = {
 };
 const pickLang = v => (v === "en" ? "en" : v === "ja" ? "ja" : "zh");
 function mount() {
-  if (!document.body || document.getElementById("sg-switch")) return;
+  if (!document.body) return;
+  if (typeof globalThis.__skyGlassCleanup === "function") {
+    try { globalThis.__skyGlassCleanup(); } catch {}
+  }
+  if (document.getElementById("sg-switch")) return;
   const root = document.documentElement;
+  if (typeof skyGlassRefreshCaption === "function") globalThis.__SKYGLASS_ASAR_PATCHED__ = true;
   const syncCaption = () => {
-    if (typeof skyGlassRefreshCaption === "function") skyGlassRefreshCaption().catch(() => {});
+    if (typeof skyGlassRefreshCaption === "function") {
+      skyGlassRefreshCaption().catch(() => {});
+    } else if (typeof window.electronNativeAPI?.setTitleBarOverlay === "function" && root.hasAttribute("data-sg-sky")) {
+      const cs = getComputedStyle(root);
+      const color = cs.getPropertyValue("--sg-caption").trim();
+      const symbolColor = cs.getPropertyValue("--sg-ink").trim();
+      if (color && symbolColor) {
+        window.electronNativeAPI.setTitleBarOverlay({ color, symbolColor }).catch(() => {});
+      }
+    }
   };
   let activeLang = pickLang(read("lang"));
   const dict = () => I18N[activeLang] || I18N.zh;
@@ -739,11 +753,16 @@ function mount() {
     }
   }
   listen();
-  window.addEventListener("pagehide", () => {
+  const cleanupMount = () => {
     listening = false;
     clearTimeout(timeout);
     teardown?.();
-  }, {once:true});
+    button.remove();
+    switchStyle.remove();
+    if (globalThis.__skyGlassCleanup === cleanupMount) delete globalThis.__skyGlassCleanup;
+  };
+  globalThis.__skyGlassCleanup = cleanupMount;
+  window.addEventListener("pagehide", cleanupMount, {once:true});
 }
 if (document.readyState === "loading") window.addEventListener("DOMContentLoaded", mount, {once:true});
 else mount();

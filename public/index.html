@@ -293,7 +293,8 @@
               <option value="auto" data-i18n="agOptAuto">跟随天景</option><option value="light" data-i18n="agOptLight">浅色玻璃</option>
               <option value="dark" data-i18n="agOptDark">深色玻璃</option><option value="off" data-i18n="agOptOff">原版界面</option>
             </select>
-            <button class="btn active" type="button" disabled>应用到 Antigravity</button>
+            <button id="ag-apply-btn" class="btn active" type="button" disabled>应用到 Antigravity</button>
+            <button id="ag-shortcut-btn" class="btn" type="button" data-i18n="agBtnShortcut">无改包快捷方式</button>
             <output aria-live="polite"></output>
           </div>
         </div>
@@ -562,6 +563,7 @@
       city: '北京',
       lat: 39.9042,
       lon: 116.4074,
+      timezone: 'Asia/Shanghai',
       tzOffsetMinutes: 480,
       headingDeg: 180,
       pitchDeg: 32,
@@ -635,6 +637,40 @@
     const canvas = document.getElementById('sky-canvas');
     const engine = new SkyEngine(canvas);
 
+    function getZoneOffsetMinutes(timeZone, utcMs = Date.now()) {
+      if (!timeZone || typeof timeZone !== 'string') return null;
+      const tz = timeZone.trim();
+      if (!tz || /^UTC[+-]\d/i.test(tz)) return null;
+      try {
+        const parts = new Intl.DateTimeFormat('en-US', {
+          timeZone: tz,
+          hourCycle: 'h23',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit'
+        }).formatToParts(new Date(utcMs));
+        const map = {};
+        for (const p of parts) {
+          if (p.type !== 'literal') map[p.type] = Number(p.value);
+        }
+        const h = map.hour === 24 ? 0 : map.hour;
+        const asUtc = Date.UTC(map.year, map.month - 1, map.day, h, map.minute, map.second);
+        const offsetMin = Math.round((asUtc - Math.floor(utcMs / 1000) * 1000) / 60000);
+        if (!Number.isFinite(offsetMin)) return null;
+        return offsetMin === 0 ? 0 : offsetMin;
+      } catch {
+        return null;
+      }
+    }
+
+    function getActiveTzOffsetMinutes(utcMs = Date.now()) {
+      const resolved = getZoneOffsetMinutes(state.timezone, utcMs);
+      return resolved !== null ? resolved : state.tzOffsetMinutes;
+    }
+
     function getActiveDate() {
       if (state.mode === 'live') {
         return new Date();
@@ -659,8 +695,41 @@
           : 21;
       const hh = Math.floor(state.simHour);
       const mm = Math.round((state.simHour - hh) * 60);
-      const utcMs = Date.UTC(year, state.simMonth - 1, day, hh, mm, 0) - state.tzOffsetMinutes * 60000;
-      return new Date(utcMs);
+      const wallUtc = Date.UTC(year, state.simMonth - 1, day, hh, mm, 0);
+      const zoneOffset = (tz, ms) => {
+        if (!tz || typeof tz !== 'string') return null;
+        const clean = tz.trim();
+        if (!clean || /^UTC[+-]\d/i.test(clean)) return null;
+        try {
+          const parts = new Intl.DateTimeFormat('en-US', {
+            timeZone: clean,
+            hourCycle: 'h23',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit'
+          }).formatToParts(new Date(ms));
+          const map = {};
+          for (const p of parts) {
+            if (p.type !== 'literal') map[p.type] = Number(p.value);
+          }
+          const h = map.hour === 24 ? 0 : map.hour;
+          const asUtc = Date.UTC(map.year, map.month - 1, map.day, h, map.minute, map.second);
+          const offMin = Math.round((asUtc - Math.floor(ms / 1000) * 1000) / 60000);
+          return Number.isFinite(offMin) ? (offMin === 0 ? 0 : offMin) : null;
+        } catch {
+          return null;
+        }
+      };
+      let offsetMin = state.timezone ? zoneOffset(state.timezone, wallUtc) : null;
+      if (offsetMin !== null) {
+        const refined = zoneOffset(state.timezone, wallUtc - offsetMin * 60000);
+        if (refined !== null) offsetMin = refined;
+        return new Date(wallUtc - offsetMin * 60000);
+      }
+      return new Date(wallUtc - state.tzOffsetMinutes * 60000);
     }
 
     function syncSplashTargetRects() {
@@ -678,11 +747,12 @@
       const activeCloud = state.mode === 'live' && state.weatherOverride === 'live'
         ? Number(state.liveWeather.cloudCover ?? 15)
         : Number(state.simCloud ?? 15);
+      const activeTzOffset = getActiveTzOffsetMinutes(date.getTime());
       const astro = computeAstronomy({
         date,
         lat: state.lat,
         lon: state.lon,
-        tzOffsetMinutes: state.tzOffsetMinutes,
+        tzOffsetMinutes: activeTzOffset,
         overrideLunarAge: state.mode === 'sim' ? state.simLunarAge : null,
         headingDeg: state.headingDeg,
         pitchDeg: state.pitchDeg,
@@ -698,7 +768,7 @@
       if (state.mode === 'live') {
         state.simLunarAge = Number(astro.lunarAge.toFixed(1));
         state.simHour = Number(astro.localHour.toFixed(2));
-        state.simMonth = new Date(date.getTime() + state.tzOffsetMinutes * 60000).getUTCMonth() + 1;
+        state.simMonth = new Date(date.getTime() + activeTzOffset * 60000).getUTCMonth() + 1;
         if (state.weatherOverride === 'live') {
           state.simCloud = Number(state.liveWeather.cloudCover ?? 15);
           state.simPrecip =
@@ -996,6 +1066,7 @@
         city: state.city,
         lat: state.lat,
         lon: state.lon,
+        timezone: state.timezone || '',
         headingDeg: Math.round(state.headingDeg),
         pitchDeg: Math.round(state.pitchDeg),
         bortle: state.bortle,
@@ -1049,8 +1120,14 @@
       if (Number.isFinite(Number(cfg.population))) {
         state.population = Number(cfg.population);
       }
+      if (typeof cfg.timezone === 'string') {
+        state.timezone = cfg.timezone.trim();
+      }
       if (Number.isFinite(Number(cfg.tzOffsetMinutes))) {
         state.tzOffsetMinutes = Number(cfg.tzOffsetMinutes);
+      } else if (state.timezone) {
+        const off = getZoneOffsetMinutes(state.timezone, Date.now());
+        if (off !== null) state.tzOffsetMinutes = off;
       }
       if (typeof cfg.glassWeatherFx === 'boolean') {
         state.glassWeatherFx = cfg.glassWeatherFx;
@@ -1087,10 +1164,10 @@
         } else {
           const def =
             state.lang === 'zh'
-              ? { city: '杭州', lat: 30.2741, lon: 120.1551, tzOffsetMinutes: 480, population: 11936010, bortle: 'auto' }
+              ? { city: '杭州', lat: 30.2741, lon: 120.1551, timezone: 'Asia/Shanghai', tzOffsetMinutes: 480, population: 11936010, bortle: 'auto' }
               : state.lang === 'ja'
-                ? { city: '東京', lat: 35.6762, lon: 139.6503, tzOffsetMinutes: 540, population: 13960000, bortle: 'auto' }
-                : { city: 'Tokyo', lat: 35.6762, lon: 139.6503, tzOffsetMinutes: 540, population: 13960000, bortle: 'auto' };
+                ? { city: '東京', lat: 35.6762, lon: 139.6503, timezone: 'Asia/Tokyo', tzOffsetMinutes: 540, population: 13960000, bortle: 'auto' }
+                : { city: 'Tokyo', lat: 35.6762, lon: 139.6503, timezone: 'Asia/Tokyo', tzOffsetMinutes: 540, population: 13960000, bortle: 'auto' };
           applyConfigSnapshot(def);
         }
         applyStaticI18n();
@@ -1118,7 +1195,7 @@
         try {
           const { fetchWeather, fetchComets } = await getDemoModules();
           const [weather, comets] = await Promise.all([
-            fetchWeather(state.lat, state.lon, state.lang),
+            fetchWeather(state.lat, state.lon, state.lang, state.timezone),
             fetchComets(state.lat, state.lon, {
               headingDeg: state.headingDeg,
               pitchDeg: state.pitchDeg,
@@ -1128,8 +1205,13 @@
           ]);
           if (weather) {
             state.liveWeather = weather;
-            if (weather.source === 'open-meteo' && typeof weather.tzOffsetMinutes === 'number') {
-              state.tzOffsetMinutes = weather.tzOffsetMinutes;
+            if (weather.source === 'open-meteo') {
+              if (typeof weather.timezone === 'string' && weather.timezone.includes('/')) {
+                state.timezone = weather.timezone;
+              }
+              if (typeof weather.tzOffsetMinutes === 'number') {
+                state.tzOffsetMinutes = weather.tzOffsetMinutes;
+              }
             }
           }
           state.liveAurora = { kp: 2.3, probability: 0, source: 'demo' };
@@ -1144,14 +1226,19 @@
       }
       try {
         const res = await fetch(
-          `/api/state?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&city=${encodeURIComponent(state.city)}&heading=${Math.round(state.headingDeg)}&pitch=${Math.round(state.pitchDeg)}&bortle=${encodeURIComponent(state.bortle)}&pop=${Math.round(state.population || 0)}&lang=${encodeURIComponent(state.lang)}`
+          `/api/state?lat=${encodeURIComponent(state.lat)}&lon=${encodeURIComponent(state.lon)}&city=${encodeURIComponent(state.city)}&tz=${encodeURIComponent(state.timezone || '')}&heading=${Math.round(state.headingDeg)}&pitch=${Math.round(state.pitchDeg)}&bortle=${encodeURIComponent(state.bortle)}&pop=${Math.round(state.population || 0)}&lang=${encodeURIComponent(state.lang)}`
         );
         if (!res.ok) return;
         const data = await res.json();
         if (data.weather) {
           state.liveWeather = data.weather;
-          if (data.weather.source === 'open-meteo' && typeof data.weather.tzOffsetMinutes === 'number') {
-            state.tzOffsetMinutes = data.weather.tzOffsetMinutes;
+          if (data.weather.source === 'open-meteo') {
+            if (typeof data.weather.timezone === 'string' && data.weather.timezone.includes('/')) {
+              state.timezone = data.weather.timezone;
+            }
+            if (typeof data.weather.tzOffsetMinutes === 'number') {
+              state.tzOffsetMinutes = data.weather.tzOffsetMinutes;
+            }
           }
         }
         if (data.aurora) {
@@ -1278,7 +1365,9 @@
           state.city = c.name;
           state.lat = c.lat;
           state.lon = c.lon;
-          state.tzOffsetMinutes = c.tz;
+          state.timezone = c.timezone || '';
+          const tzOff = getZoneOffsetMinutes(state.timezone, Date.now());
+          state.tzOffsetMinutes = tzOff !== null ? tzOff : c.tz;
           state.population = Number(c.pop) || 0;
           renderControls();
           syncConfigToServer();
@@ -1437,7 +1526,15 @@
             state.city = item.name;
             state.lat = item.lat;
             state.lon = item.lon;
-            state.tzOffsetMinutes = Math.max(-720, Math.min(840, Math.round((Number(item.lon) || 0) / 15) * 60)) || 0;
+            state.timezone =
+              typeof item.timezone === 'string' && !/^UTC[+-]\d/i.test(item.timezone.trim())
+                ? item.timezone.trim()
+                : '';
+            const tzOff = getZoneOffsetMinutes(state.timezone, Date.now());
+            state.tzOffsetMinutes =
+              tzOff !== null
+                ? tzOff
+                : Math.max(-720, Math.min(840, Math.round((Number(item.lon) || 0) / 15) * 60)) || 0;
             state.population = Number(item.population) || 0;
             box.style.display = 'none';
             renderControls();
@@ -1481,7 +1578,7 @@
     document.getElementById('time-slider').addEventListener('input', (e) => {
       if (state.simExactIso || state.mode === 'live') {
         const prevDate = getActiveDate();
-        const prevLocal = new Date(prevDate.getTime() + state.tzOffsetMinutes * 60000);
+        const prevLocal = new Date(prevDate.getTime() + getActiveTzOffsetMinutes(prevDate.getTime()) * 60000);
         state.simYear = prevLocal.getUTCFullYear();
         state.simMonth = prevLocal.getUTCMonth() + 1;
         state.simDay = prevLocal.getUTCDate();
@@ -1682,7 +1779,7 @@
       if (!target?.peakIso) return;
       const dt = new Date(target.peakIso);
       if (Number.isNaN(dt.getTime())) return;
-      const localDt = new Date(dt.getTime() + state.tzOffsetMinutes * 60000);
+      const localDt = new Date(dt.getTime() + getActiveTzOffsetMinutes(dt.getTime()) * 60000);
       state.mode = 'sim';
       state.effectOverride = '';
       state.weatherOverride = 'clear';
@@ -1702,7 +1799,7 @@
       const target = state.lastMeteorTarget;
       if (!target || !Number.isFinite(Number(target.daysAway))) return;
       const jumpMs = Date.now() + Number(target.daysAway) * 86400000;
-      const localDt = new Date(jumpMs + state.tzOffsetMinutes * 60000);
+      const localDt = new Date(jumpMs + getActiveTzOffsetMinutes(jumpMs) * 60000);
       state.mode = 'sim';
       state.effectOverride = '';
       state.weatherOverride = 'clear';
@@ -1804,6 +1901,9 @@
             state.city = data.config.city;
             state.lat = data.config.lat;
             state.lon = data.config.lon;
+            state.timezone = typeof data.config.timezone === 'string' ? data.config.timezone.trim() : '';
+            const off = getZoneOffsetMinutes(state.timezone, Date.now());
+            if (off !== null) state.tzOffsetMinutes = off;
             renderControls();
             await refreshLiveState();
           }
@@ -1839,6 +1939,10 @@
               state.city = place.city;
             } else if (!state.city || isCoordLabel(state.city) || movedFar) {
               state.city = place.city || state.city;
+            }
+            if (movedFar) {
+              state.timezone = '';
+              state.tzOffsetMinutes = Math.max(-720, Math.min(840, Math.round((Number(lon) || 0) / 15) * 60)) || 0;
             }
             state.lat = lat;
             state.lon = lon;

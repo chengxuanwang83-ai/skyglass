@@ -138,6 +138,17 @@ export class SkyEngine {
 
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
+    this.onResize = () => this.resize();
+    this.onContextRestored = () => {
+      this.resize();
+      this.renderMoonSprite(this.lastMoonPhi);
+    };
+    if (typeof window !== 'undefined') {
+      window.addEventListener('resize', this.onResize);
+    }
+    if (typeof canvas?.addEventListener === 'function') {
+      canvas.addEventListener('contextrestored', this.onContextRestored);
+    }
     this.resize();
 
     this.hidden = typeof document !== 'undefined' ? Boolean(document.hidden) : false;
@@ -168,6 +179,12 @@ export class SkyEngine {
     cancelAnimationFrame(this.rafId);
     this.rafId = 0;
     this.ro.disconnect();
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', this.onResize);
+    }
+    if (typeof this.canvas?.removeEventListener === 'function') {
+      this.canvas.removeEventListener('contextrestored', this.onContextRestored);
+    }
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisChange);
     }
@@ -562,11 +579,16 @@ export class SkyEngine {
 
   resize() {
     const rect = this.canvas.getBoundingClientRect();
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.cw = Math.max(1, rect.width);
-    this.ch = Math.max(1, rect.height);
-    this.canvas.width = Math.floor(this.cw * this.dpr);
-    this.canvas.height = Math.floor(this.ch * this.dpr);
+    const dpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+    const cw = Math.max(1, rect.width || (typeof window !== 'undefined' && window.innerWidth) || 1);
+    const ch = Math.max(1, rect.height || (typeof window !== 'undefined' && window.innerHeight) || 1);
+    const targetW = Math.max(1, Math.floor(cw * dpr));
+    const targetH = Math.max(1, Math.floor(ch * dpr));
+    this.dpr = dpr;
+    this.cw = cw;
+    this.ch = ch;
+    if (this.canvas.width !== targetW) this.canvas.width = targetW;
+    if (this.canvas.height !== targetH) this.canvas.height = targetH;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
@@ -1931,6 +1953,14 @@ export class SkyEngine {
       return;
     }
     this.lastDraw = now;
+
+    const liveDpr = Math.min((typeof window !== 'undefined' && window.devicePixelRatio) || 1, 2);
+    const expectedW = Math.max(1, Math.floor(this.cw * liveDpr));
+    const expectedH = Math.max(1, Math.floor(this.ch * liveDpr));
+    if (liveDpr !== this.dpr || this.canvas.width !== expectedW || this.canvas.height !== expectedH) {
+      this.resize();
+    }
+    this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
 
     const dt = Math.min(0.06, (now - this.lastFrame) / 1000);
     this.lastFrame = now;
